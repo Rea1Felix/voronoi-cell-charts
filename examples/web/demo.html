@@ -1,0 +1,2651 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Organic Voronoi Cell Charts — Interactive Prototype</title>
+  <link rel="icon" href="data:," />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Newsreader:opsz,wght@6..72,400&display=swap"
+    rel="stylesheet"
+  />
+  <style>
+    :root {
+      --poster-sage: #BACCA4;
+      --oled-poster: #070707;
+      --oled-screen: #0A0A08;
+      --surface-card: #181A15;
+      --ink-light: #F4F7EE;
+      --ink-muted: #98A091;
+      --ink-subtitle: #A2A89B;
+      --ink-dark: #030700;
+    }
+
+    *, *::before, *::after { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      min-height: 100%;
+      font-family: 'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', sans-serif;
+      background: var(--poster-sage);
+      color: var(--ink-light);
+      -webkit-font-smoothing: antialiased;
+      transition: background-color 240ms ease;
+    }
+
+    body.mode-yearly {
+      background: var(--oled-poster);
+    }
+
+    .visually-hidden:where(:not(:focus-within, :active)) {
+      position: absolute !important;
+      clip-path: inset(50%) !important;
+      overflow: hidden !important;
+      width: 1px !important;
+      height: 1px !important;
+      margin: -1px !important;
+      padding: 0 !important;
+      border: 0 !important;
+      white-space: nowrap !important;
+    }
+
+    .app-shell {
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      padding: 20px 16px 28px;
+      gap: 16px;
+    }
+
+    body.is-clean .app-shell {
+      padding: 24px 0;
+      gap: 0;
+    }
+    body.is-clean.mode-yearly .app-shell {
+      padding: 0;
+    }
+    body.is-clean .chrome-bar,
+    body.is-clean .inspector-bar {
+      display: none !important;
+    }
+
+    /* Top Showcase Switcher Chrome */
+    .chrome-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 6px;
+      background: rgba(14, 16, 12, 0.88);
+      border: 1px solid rgba(186, 204, 164, 0.22);
+      border-radius: 999px;
+      padding: 5px 8px;
+      backdrop-filter: blur(12px);
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.24);
+    }
+
+    .chrome-btn {
+      border: 0;
+      background: transparent;
+      color: #C7D0BD;
+      font: 500 12.5px/1 'Inter', -apple-system, sans-serif;
+      min-block-size: 30px;
+      padding: 7px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 160ms ease, color 160ms ease;
+    }
+    .chrome-btn:hover {
+      background: rgba(186, 204, 164, 0.14);
+      color: var(--ink-light);
+    }
+    .chrome-btn[aria-pressed="true"] {
+      background: var(--poster-sage);
+      color: var(--ink-dark);
+    }
+    .chrome-divider {
+      width: 1px;
+      height: 18px;
+      background: rgba(186, 204, 164, 0.2);
+      margin: 0 2px;
+    }
+
+    /* Focus rings */
+    :where(button, input):focus-visible {
+      outline: 2.5px solid #F4F7EE;
+      outline-offset: 3px;
+    }
+
+    /* Main Presentation Stage */
+    main {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* iPhone 15 Pro Dark OLED Presentation Frame (1:sqrt(2) poster craft) */
+    .phone-poster-card {
+      width: 480px;
+      height: 679px;
+      background: var(--poster-sage);
+      display: flex;
+      align-items: flex-end;
+      justify-content: center;
+      padding-top: 28px;
+      position: relative;
+      overflow: hidden;
+      border-radius: 0;
+    }
+    body:not(.is-clean) .phone-poster-card {
+      border-radius: 24px;
+      box-shadow: 0 22px 60px rgba(10, 14, 8, 0.24);
+    }
+
+    .phone-frame {
+      width: 393px;
+      height: 651px;
+      background: var(--oled-screen);
+      border-radius: 52px 52px 0 0;
+      padding: 14px 20px 0;
+      position: relative;
+      overflow: hidden;
+      display: flex;
+      flex-direction: column;
+      box-shadow:
+        0 0 0 8px #141513,
+        0 0 0 10px #2b2e26,
+        0 20px 56px rgba(0, 0, 0, 0.42);
+    }
+
+    .statusbar {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 4px 12px 10px;
+      font-size: 14px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+      color: var(--ink-light);
+      flex-shrink: 0;
+    }
+
+    .island {
+      width: 118px;
+      height: 30px;
+      border-radius: 999px;
+      background: #000000;
+    }
+
+    .status-icons {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+    }
+
+    .phone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      min-height: 38px;
+      padding: 4px 4px 2px;
+      position: relative;
+      flex-shrink: 0;
+    }
+
+    .nav-left {
+      position: relative;
+      display: flex;
+      align-items: center;
+      min-height: 34px;
+    }
+
+    .back-btn {
+      position: absolute;
+      left: -6px;
+      top: 50%;
+      transform: translateY(-50%);
+      width: 34px;
+      height: 34px;
+      min-inline-size: 32px;
+      min-block-size: 32px;
+      border: 0;
+      border-radius: 999px;
+      background: transparent;
+      color: var(--ink-light);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .back-ripple {
+      position: absolute;
+      inset: -1px;
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.29);
+      pointer-events: none;
+      opacity: 0;
+      transform: scale(1);
+    }
+
+    .month-title {
+      margin: 0;
+      font-size: 20px;
+      font-weight: 600;
+      letter-spacing: -0.02em;
+      color: var(--ink-light);
+      will-change: transform;
+    }
+
+    .segmented {
+      display: inline-flex;
+      align-items: center;
+      background: var(--surface-card);
+      border-radius: 999px;
+      padding: 3px;
+      gap: 2px;
+    }
+
+    .seg-btn {
+      border: 0;
+      background: transparent;
+      color: var(--ink-muted);
+      font: 500 13px/1 'Inter', -apple-system, sans-serif;
+      min-inline-size: 66px;
+      min-block-size: 28px;
+      padding: 6px 13px;
+      border-radius: 999px;
+      cursor: pointer;
+      transition: background-color 180ms ease, color 180ms ease;
+    }
+
+    .seg-btn[aria-pressed="true"] {
+      background: var(--poster-sage);
+      color: var(--ink-dark);
+    }
+
+    /* Yearly Full-Bleed Dark Poster (1:sqrt(2) proportion) */
+    .yearly-poster-card {
+      width: 480px;
+      height: 679px;
+      background: var(--oled-poster);
+      padding: 24px 28px 34px;
+      position: relative;
+      overflow: hidden;
+      display: none;
+      flex-direction: column;
+      justify-content: space-between;
+    }
+    body:not(.is-clean) .yearly-poster-card {
+      border-radius: 24px;
+      box-shadow: 0 28px 68px rgba(0, 0, 0, 0.52);
+    }
+    body.mode-yearly .phone-poster-card {
+      display: none;
+    }
+    body.mode-yearly .yearly-poster-card {
+      display: flex;
+    }
+
+    /* Figure & Canvas Shell */
+    .chart-figure {
+      margin: 2px 0 0;
+      padding: 0;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+    }
+
+    .canvas-shell {
+      position: relative;
+      width: 353px;
+      height: 344px;
+      touch-action: pan-y;
+    }
+
+    .yearly-poster-card .canvas-shell {
+      width: 424px;
+      height: 506px;
+    }
+
+    .canvas-gl,
+    .canvas-labels {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      display: block;
+    }
+    .canvas-labels {
+      pointer-events: none;
+    }
+
+    .a11y-layer {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+    }
+
+    .cell-hit {
+      position: absolute;
+      border: 0;
+      background: transparent;
+      border-radius: 999px;
+      cursor: pointer;
+      pointer-events: auto;
+      min-inline-size: 24px;
+      min-block-size: 24px;
+      padding: 0;
+    }
+    .cell-hit[data-interactive="false"] {
+      cursor: default;
+    }
+
+    /* Copy & Cards */
+    .copy-stack {
+      position: relative;
+      width: 100%;
+      margin-top: 4px;
+      flex: 1;
+      min-height: 186px;
+    }
+
+    .copy-layer {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .editorial-h {
+      margin: 0;
+      font-family: 'Newsreader', 'New York', Georgia, 'Times New Roman', serif;
+      font-optical-sizing: auto;
+      font-weight: 400;
+      font-size: 27.5px;
+      line-height: 1.14;
+      letter-spacing: -0.02em;
+      color: var(--ink-light);
+      font-variant-numeric: lining-nums tabular-nums;
+    }
+
+    .yearly-poster-card .editorial-h {
+      font-size: 34px;
+      line-height: 1.1;
+    }
+
+    .editorial-sub {
+      margin: 5px 0 0;
+      font-size: 13.5px;
+      line-height: 1.35;
+      color: var(--ink-subtitle);
+      font-variant-numeric: tabular-nums;
+    }
+
+    .yearly-poster-card .editorial-sub {
+      font-size: 15px;
+      margin-top: 8px;
+    }
+
+    .cards-list {
+      list-style: none;
+      margin: 14px 0 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .tx-card {
+      width: 100%;
+      background: var(--surface-card);
+      border-radius: 14px;
+      padding: 12px 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      border: 0;
+      color: inherit;
+      text-align: left;
+      font: inherit;
+    }
+
+    .tx-card-btn {
+      cursor: pointer;
+      transition: background-color 160ms ease;
+    }
+    .tx-card-btn:hover {
+      background: #23261e;
+    }
+
+    .tx-title {
+      display: block;
+      font-size: 14.5px;
+      font-weight: 500;
+      color: var(--ink-light);
+    }
+
+    .tx-sub {
+      display: block;
+      margin-top: 2px;
+      font-size: 12px;
+      color: var(--ink-muted);
+    }
+
+    .tx-val {
+      font-size: 15px;
+      font-weight: 500;
+      color: var(--ink-light);
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Bottom Telemetry & Scrubber Bar */
+    .inspector-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: rgba(14, 16, 12, 0.88);
+      border: 1px solid rgba(186, 204, 164, 0.22);
+      border-radius: 16px;
+      padding: 9px 14px;
+      font-size: 12px;
+      color: #C7D0BD;
+      backdrop-filter: blur(12px);
+      max-width: 580px;
+    }
+
+    .scrubber-wrap {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+    }
+    .scrubber-wrap input[type="range"] {
+      width: 130px;
+      accent-color: var(--poster-sage);
+    }
+
+    .metric-pill {
+      font-variant-numeric: tabular-nums;
+      padding: 3px 8px;
+      border-radius: 999px;
+      background: rgba(186, 204, 164, 0.12);
+      color: var(--ink-light);
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+      .tx-card-btn {
+        transition: background-color 160ms ease, transform 140ms ease;
+      }
+      .tx-card-btn:active {
+        transform: scale(0.99);
+      }
+    }
+  </style>
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Live polite screen-reader announcement region -->
+    <div id="sr-announcer" role="status" aria-live="polite" aria-atomic="true" class="visually-hidden"></div>
+
+    <!-- Showcase Controls (hidden in ?clean=1) -->
+    <nav class="chrome-bar" aria-label="Prototype mode switcher">
+      <button type="button" class="chrome-btn" data-mode-btn="spent" aria-pressed="true">Spent</button>
+      <button type="button" class="chrome-btn" data-mode-btn="mitosis" aria-pressed="false">Mitosis</button>
+      <button type="button" class="chrome-btn" data-mode-btn="budget" aria-pressed="false">Budget</button>
+      <button type="button" class="chrome-btn" data-mode-btn="yearly" aria-pressed="false">2026 Poster</button>
+      <span class="chrome-divider" aria-hidden="true"></span>
+      <button type="button" class="chrome-btn" id="btn-demo-loop">Play 10s Demo</button>
+      <button type="button" class="chrome-btn" id="btn-pause-motion">Pause motion</button>
+      <button type="button" class="chrome-btn" id="btn-reduced-motion" aria-pressed="false">Reduced Motion</button>
+    </nav>
+
+    <main>
+      <h1 class="visually-hidden">Organic Voronoi Cell Charts</h1>
+
+      <!-- Modes 1, 2, 3: iPhone Dark OLED Presentation -->
+      <section class="phone-poster-card" aria-label="November spending and budget cell chart">
+        <div class="phone-frame">
+          <div class="statusbar" aria-hidden="true">
+            <span>9:41</span>
+            <div class="island"></div>
+            <div class="status-icons">
+              <svg width="16" height="11" viewBox="0 0 16 11" fill="currentColor">
+                <rect x="0" y="7" width="2.6" height="4" rx="0.8" />
+                <rect x="4" y="5" width="2.6" height="6" rx="0.8" />
+                <rect x="8" y="2.5" width="2.6" height="8.5" rx="0.8" />
+                <rect x="12" y="0" width="2.6" height="11" rx="0.8" />
+              </svg>
+              <svg width="15" height="11" viewBox="0 0 15 11" fill="currentColor">
+                <path d="M7.5 8.8a1.2 1.2 0 1 1 0 2.4 1.2 1.2 0 0 1 0-2.4zm-3.2-2a4.6 4.6 0 0 1 6.4 0l1.1-1.1a6.2 6.2 0 0 0-8.6 0l1.1 1.1zm-2.4-2.4a8 8 0 0 1 11.2 0l1.1-1.1a9.6 9.6 0 0 0-13.4 0l1.1 1.1z" />
+              </svg>
+              <svg width="23" height="11" viewBox="0 0 23 11" fill="none">
+                <rect x="0.7" y="0.7" width="18.6" height="9.6" rx="2.6" stroke="currentColor" stroke-width="1.2" />
+                <rect x="2.4" y="2.4" width="15.2" height="6.2" rx="1.2" fill="currentColor" />
+                <path d="M20.8 3.6v3.8" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" />
+              </svg>
+            </div>
+          </div>
+
+          <header class="phone-header">
+            <div class="nav-left">
+              <button
+                type="button"
+                id="btn-back"
+                class="back-btn"
+                aria-label="Back to November overview"
+                tabindex="-1"
+              >
+                <span id="back-ripple" class="back-ripple" aria-hidden="true"></span>
+                <svg width="11" height="18" viewBox="0 0 11 18" fill="none" aria-hidden="true">
+                  <path
+                    d="M9.2 1.8L2.2 9l7 7.2"
+                    stroke="currentColor"
+                    stroke-width="2.1"
+                    stroke-linecap="round"
+                    stroke-linejoin="round"
+                  />
+                </svg>
+              </button>
+              <h2 id="nav-month" class="month-title">November</h2>
+            </div>
+
+            <div id="segmented-ctrl" class="segmented" role="group" aria-label="Chart mode">
+              <button type="button" class="seg-btn" id="seg-spent" aria-pressed="true">Spent</button>
+              <button type="button" class="seg-btn" id="seg-budget" aria-pressed="false">Budget</button>
+            </div>
+          </header>
+
+          <figure
+            class="chart-figure"
+            role="graphics-document"
+            aria-labelledby="phone-fig-cap"
+            aria-describedby="phone-fig-desc"
+          >
+            <figcaption id="phone-fig-cap" class="visually-hidden">
+              November spending cell chart showing 7 area-proportional category cells totaling $4,112.
+            </figcaption>
+            <p id="phone-fig-desc" class="visually-hidden">
+              Use arrow keys to move spatially between cells. Activate Eating out to trigger mitosis into 5 restaurant cells; press Escape to fuse back.
+            </p>
+            <div class="canvas-shell" id="phone-canvas-shell">
+              <canvas id="phone-gl" class="canvas-gl" aria-hidden="true"></canvas>
+              <canvas id="phone-labels" class="canvas-labels" aria-hidden="true"></canvas>
+              <div id="phone-a11y" class="a11y-layer" role="group" aria-label="Interactive spending cells"></div>
+            </div>
+            <table id="phone-data-table" class="visually-hidden">
+              <caption>November Spending Categories</caption>
+              <thead>
+                <tr>
+                  <th scope="col">Category</th>
+                  <th scope="col">Amount</th>
+                </tr>
+              </thead>
+              <tbody></tbody>
+            </table>
+          </figure>
+
+          <div class="copy-stack">
+            <!-- Root Spent copy -->
+            <div id="copy-root" class="copy-layer">
+              <h3 class="editorial-h">$4,112 spent in November</h3>
+              <p class="editorial-sub">$286 less than October</p>
+              <ul class="cards-list" role="list">
+                <li>
+                  <button type="button" id="card-eating-out" class="tx-card tx-card-btn">
+                    <span>
+                      <span class="tx-title">Eating out</span>
+                      <span class="tx-sub">Up $126 from October</span>
+                    </span>
+                    <span class="tx-val">$438</span>
+                  </button>
+                </li>
+                <li class="tx-card">
+                  <div>
+                    <span class="tx-title">Groceries</span>
+                    <span class="tx-sub">Down $58 from October</span>
+                  </div>
+                  <span class="tx-val">$612</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Mitosis Drill-down copy -->
+            <div id="copy-mitosis" class="copy-layer" style="opacity: 0; pointer-events: none;" aria-hidden="true">
+              <h3 class="editorial-h">$438 on eating out</h3>
+              <p class="editorial-sub">5 places, 15 visits</p>
+              <ul class="cards-list" role="list">
+                <li class="tx-card">
+                  <div>
+                    <span class="tx-title">Zuni Café</span>
+                    <span class="tx-sub">2 visits</span>
+                  </div>
+                  <span class="tx-val">$112</span>
+                </li>
+                <li class="tx-card">
+                  <div>
+                    <span class="tx-title">Souvla</span>
+                    <span class="tx-sub">3 visits</span>
+                  </div>
+                  <span class="tx-val">$96</span>
+                </li>
+              </ul>
+            </div>
+
+            <!-- Budget copy -->
+            <div id="copy-budget" class="copy-layer" style="display: none;" aria-hidden="true">
+              <h3 class="editorial-h">$428 left for November</h3>
+              <p class="editorial-sub">$4,112 of $4,540 spent, 7 days to go</p>
+              <ul class="cards-list" role="list">
+                <li class="tx-card">
+                  <div>
+                    <span class="tx-title">Eating out</span>
+                    <span class="tx-sub">Over by $138</span>
+                  </div>
+                  <span class="tx-val">$438 of $300</span>
+                </li>
+                <li class="tx-card">
+                  <div>
+                    <span class="tx-title">Groceries</span>
+                    <span class="tx-sub">$188 left</span>
+                  </div>
+                  <span class="tx-val">$612 of $800</span>
+                </li>
+              </ul>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Mode 4: Full-Bleed Dark Yearly Poster -->
+      <section class="yearly-poster-card" aria-label="2026 Year-to-date spending poster">
+        <figure
+          class="chart-figure"
+          role="graphics-document"
+          aria-labelledby="yearly-fig-cap"
+          aria-describedby="yearly-fig-desc"
+        >
+          <figcaption id="yearly-fig-cap" class="visually-hidden">
+            2026 monthly spending cell chart showing 11 proportional cells totaling $46,676.
+          </figcaption>
+          <p id="yearly-fig-desc" class="visually-hidden">
+            Each cell area is linearly proportional to monthly spending from January to November 2026.
+          </p>
+          <div class="canvas-shell" id="yearly-canvas-shell">
+            <canvas id="yearly-gl" class="canvas-gl" aria-hidden="true"></canvas>
+            <canvas id="yearly-labels" class="canvas-labels" aria-hidden="true"></canvas>
+            <div id="yearly-a11y" class="a11y-layer" role="group" aria-label="2026 monthly cells"></div>
+          </div>
+          <table id="yearly-data-table" class="visually-hidden">
+            <caption>2026 Monthly Spending</caption>
+            <thead>
+              <tr>
+                <th scope="col">Month</th>
+                <th scope="col">Spent</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </figure>
+        <div>
+          <h2 class="editorial-h">$46,676 so far in 2026</h2>
+          <p class="editorial-sub">July was the big one</p>
+        </div>
+      </section>
+    </main>
+
+    <!-- Bottom Live Telemetry & Mitosis Scrubber (hidden in ?clean=1) -->
+    <footer class="inspector-bar" aria-label="Solver diagnostics and mitosis scrubber">
+      <label class="scrubber-wrap" for="mitosis-slider">
+        <span>Mitosis u</span>
+        <input id="mitosis-slider" type="range" min="0" max="1" step="0.001" value="0" />
+        <span id="u-readout">0.000</span>
+      </label>
+      <span class="metric-pill" id="metric-r2">R² —</span>
+      <span class="metric-pill" id="metric-cv">CV —</span>
+      <span class="metric-pill" id="metric-liq">Liq err —</span>
+      <span class="metric-pill" id="metric-backend">WebGL2</span>
+    </footer>
+  </div>
+
+  <script>
+    (() => {
+      'use strict';
+
+      /* =====================================================================
+       * 1. Verified Datasets & Forensic Constants
+       * ===================================================================== */
+      const MITOSIS_DURATION_SEC = 1.9;
+      const CLEAVAGE_U_THRESHOLD = 0.357;
+      const DEMO_LOOP_DURATION_SEC = 10.017;
+      const DEMO_FWD_START_SEC = 1.933;
+      const DEMO_REV_START_SEC = 7.367;
+      const MAX_SHADER_CELLS = 16;
+
+      const CATEGORIES = [
+        { id: 'rent', label: 'Rent', spent: 2150, budget: 2150 },
+        { id: 'groceries', label: 'Groceries', spent: 612, budget: 800 },
+        {
+          id: 'eating-out',
+          label: 'Eating out',
+          spent: 438,
+          budget: 300,
+          children: [
+            { id: 'zuni-cafe', label: 'Zuni Café', spent: 112, visits: 2 },
+            { id: 'souvla', label: 'Souvla', spent: 96, visits: 3 },
+            { id: 'burma-love', label: 'Burma Love', spent: 88, visits: 4 },
+            { id: 'tartine', label: 'Tartine', spent: 74, visits: 3 },
+            { id: 'philz-coffee', label: 'Philz Coffee', spent: 68, visits: 3 },
+          ],
+        },
+        { id: 'shopping', label: 'Shopping', spent: 327, budget: 500 },
+        { id: 'bills', label: 'Bills', spent: 257, budget: 300 },
+        { id: 'transit', label: 'Transit', spent: 186, budget: 240 },
+        { id: 'health', label: 'Health', spent: 142, budget: 250 },
+      ];
+
+      const MONTHS_2026 = [
+        { id: 'jan', label: 'Jan', spent: 3960 },
+        { id: 'feb', label: 'Feb', spent: 3742 },
+        { id: 'mar', label: 'Mar', spent: 4105 },
+        { id: 'apr', label: 'Apr', spent: 3988 },
+        { id: 'may', label: 'May', spent: 4620 },
+        { id: 'jun', label: 'Jun', spent: 4274 },
+        { id: 'jul', label: 'Jul', spent: 5130 },
+        { id: 'aug', label: 'Aug', spent: 4451 },
+        { id: 'sep', label: 'Sep', spent: 3896 },
+        { id: 'oct', label: 'Oct', spent: 4398 },
+        { id: 'nov', label: 'Nov', spent: 4112 },
+      ];
+
+      /* =====================================================================
+       * 2. Math & Deterministic Choreography
+       * ===================================================================== */
+      const clamp = (v, lo, hi) => (v < lo ? lo : v > hi ? hi : v);
+      const lerp = (a, b, t) => a + (b - a) * t;
+      const smoothstep01 = (t) => {
+        const x = clamp(t, 0, 1);
+        return x * x * (3 - 2 * x);
+      };
+      const inverseSmoothstep01 = (u) => {
+        const y = clamp(u, 0, 1);
+        return 0.5 - Math.sin(Math.asin(1 - 2 * y) / 3);
+      };
+      const remapClamp = (v, a, b) => (Math.abs(b - a) < 1e-6 ? (v >= b ? 1 : 0) : clamp((v - a) / (b - a), 0, 1));
+      const easeInOutQuad = (t) => {
+        const x = clamp(t, 0, 1);
+        return x < 0.5 ? 2 * x * x : 1 - 2 * (1 - x) * (1 - x);
+      };
+      const fmtDollar = (v) => '$' + Math.round(v).toLocaleString('en-US');
+      const lerpRgbStr = (a, b, t, alpha = 1) => {
+        const k = clamp(t, 0, 1);
+        const r = Math.round(lerp(a[0], b[0], k));
+        const g = Math.round(lerp(a[1], b[1], k));
+        const bl = Math.round(lerp(a[2], b[2], k));
+        return alpha >= 0.999 ? `rgb(${r},${g},${bl})` : `rgba(${r},${g},${bl},${clamp(alpha, 0, 1).toFixed(3)})`;
+      };
+
+      const RGB_BRIGHT_PRI = [3, 7, 0];
+      const RGB_BRIGHT_SEC = [50, 63, 36];
+      const RGB_DARK_PRI = [244, 247, 238];
+      const RGB_DARK_SEC = [152, 160, 145];
+
+      function evaluateDemoTimeline(tSec) {
+        const t = ((tSec % DEMO_LOOP_DURATION_SEC) + DEMO_LOOP_DURATION_SEC) % DEMO_LOOP_DURATION_SEC;
+        let u = 0;
+        if (t >= DEMO_FWD_START_SEC && t < DEMO_FWD_START_SEC + MITOSIS_DURATION_SEC) {
+          u = smoothstep01((t - DEMO_FWD_START_SEC) / MITOSIS_DURATION_SEC);
+        } else if (t >= DEMO_FWD_START_SEC + MITOSIS_DURATION_SEC && t < DEMO_REV_START_SEC) {
+          u = 1;
+        } else if (t >= DEMO_REV_START_SEC && t < DEMO_REV_START_SEC + MITOSIS_DURATION_SEC) {
+          u = 1 - smoothstep01((t - DEMO_REV_START_SEC) / MITOSIS_DURATION_SEC);
+        }
+
+        let tapEatingOutIntensity = 0;
+        let tapEatingOutScale = 1;
+        if (t >= 1.467 && t <= 2.133) {
+          const p = t <= 1.8 ? (t - 1.467) / (1.8 - 1.467) : (2.133 - t) / (2.133 - 1.8);
+          const env = smoothstep01(p);
+          tapEatingOutIntensity = env;
+          tapEatingOutScale = 1 - 0.14 * env;
+        }
+
+        let tapBackIntensity = 0;
+        let tapBackScale = 1;
+        if (t >= 7.067 && t <= 7.567) {
+          const p = t <= 7.275 ? (t - 7.067) / (7.275 - 7.067) : (7.567 - t) / (7.567 - 7.275);
+          const env = smoothstep01(p);
+          tapBackIntensity = env;
+          tapBackScale = 1 - 0.14 * env;
+        }
+
+        return { u, tapEatingOutIntensity, tapEatingOutScale, tapBackIntensity, tapBackScale };
+      }
+
+      /* =====================================================================
+       * 3. Laguerre Power Diagram + Exact SDF Calibration Engine
+       * ===================================================================== */
+      function clipPolygonHalfPlane(poly, mx, my, nx, ny) {
+        const n = poly.length;
+        if (n < 3) return [];
+        const out = [];
+        let prev = poly[n - 1];
+        let prevD = (prev[0] - mx) * nx + (prev[1] - my) * ny;
+        for (let i = 0; i < n; i++) {
+          const curr = poly[i];
+          const currD = (curr[0] - mx) * nx + (curr[1] - my) * ny;
+          if (currD <= 0) {
+            if (prevD > 0) {
+              const t = prevD / (prevD - currD);
+              out.push([prev[0] + (curr[0] - prev[0]) * t, prev[1] + (curr[1] - prev[1]) * t]);
+            }
+            out.push(curr);
+          } else if (prevD <= 0) {
+            const t = prevD / (prevD - currD);
+            out.push([prev[0] + (curr[0] - prev[0]) * t, prev[1] + (curr[1] - prev[1]) * t]);
+          }
+          prev = curr;
+          prevD = currD;
+        }
+        return out;
+      }
+
+      function makeDiskPolygon(cx, cy, r, segs = 40) {
+        const pts = new Array(segs);
+        const step = (Math.PI * 2) / segs;
+        for (let i = 0; i < segs; i++) {
+          const a = i * step;
+          pts[i] = [cx + Math.cos(a) * r, cy + Math.sin(a) * r];
+        }
+        return pts;
+      }
+
+      function polygonAreaAndCentroid(poly) {
+        const n = poly.length;
+        if (n < 3) return { area: 0, cx: 0, cy: 0 };
+        let twiceArea = 0, cxSum = 0, cySum = 0;
+        for (let i = 0, j = n - 1; i < n; j = i++) {
+          const x0 = poly[j][0], y0 = poly[j][1];
+          const x1 = poly[i][0], y1 = poly[i][1];
+          const cross = x0 * y1 - x1 * y0;
+          twiceArea += cross;
+          cxSum += (x0 + x1) * cross;
+          cySum += (y0 + y1) * cross;
+        }
+        const area = Math.abs(twiceArea) * 0.5;
+        if (area < 1e-6) return { area: 0, cx: poly[0][0], cy: poly[0][1] };
+        const inv = 1 / (3 * twiceArea);
+        return { area, cx: cxSum * inv, cy: cySum * inv };
+      }
+
+      function computeLaguerreCellPolygon(idx, xs, ys, rs, halfGap) {
+        const xi = xs[idx], yi = ys[idx], ri = rs[idx], wi = ri * ri;
+        let poly = makeDiskPolygon(xi, yi, ri, 40);
+        const count = xs.length;
+        for (let j = 0; j < count; j++) {
+          if (j === idx) continue;
+          const dx = xs[j] - xi, dy = ys[j] - yi;
+          const dist2 = dx * dx + dy * dy;
+          if (dist2 < 1e-6) continue;
+          const dist = Math.sqrt(dist2);
+          const nx = dx / dist, ny = dy / dist;
+          const wj = rs[j] * rs[j];
+          const shift = 0.5 * dist + (wi - wj) / (2 * dist) - halfGap;
+          poly = clipPolygonHalfPlane(poly, xi + nx * shift, yi + ny * shift, nx, ny);
+          if (poly.length < 3) return [];
+        }
+        return poly;
+      }
+
+      function evalSingleCellSdf(idx, px, py, xs, ys, rs, ks, halfGap, groups, skipSameGroup) {
+        const xi = xs[idx], yi = ys[idx], ri = rs[idx], wi = ri * ri, k = ks[idx];
+        const count = xs.length;
+        const myGroup = groups ? groups[idx] : 0;
+
+        const dDisk = Math.hypot(px - xi, py - yi) - ri;
+        let m1 = dDisk;
+
+        for (let j = 0; j < count; j++) {
+          if (j === idx) continue;
+          if (skipSameGroup && groups && myGroup === 1 && groups[j] === 1) continue;
+          const dx = xs[j] - xi, dy = ys[j] - yi;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < 1e-6) continue;
+          const dist = Math.sqrt(d2);
+          const invD = 1 / dist;
+          const nx = dx * invD, ny = dy * invD;
+          const shift = 0.5 * dist + (wi - rs[j] * rs[j]) * 0.5 * invD - halfGap;
+          const dPlane = (px - xi) * nx + (py - yi) * ny - shift;
+          if (dPlane > m1) m1 = dPlane;
+        }
+
+        if (k <= 1e-4) return m1;
+        const s = k * 0.36;
+        const invS = 1 / s;
+        let expSum = Math.exp(Math.max(-24, (dDisk - m1) * invS));
+        for (let j = 0; j < count; j++) {
+          if (j === idx) continue;
+          if (skipSameGroup && groups && myGroup === 1 && groups[j] === 1) continue;
+          const dx = xs[j] - xi, dy = ys[j] - yi;
+          const d2 = dx * dx + dy * dy;
+          if (d2 < 1e-6) continue;
+          const dist = Math.sqrt(d2);
+          const invD = 1 / dist;
+          const nx = dx * invD, ny = dy * invD;
+          const shift = 0.5 * dist + (wi - rs[j] * rs[j]) * 0.5 * invD - halfGap;
+          const dPlane = (px - xi) * nx + (py - yi) * ny - shift;
+          const arg = (dPlane - m1) * invS;
+          if (arg > -24) expSum += Math.exp(arg);
+        }
+        return m1 + s * Math.log(expSum);
+      }
+
+      function scanCellSdf(idx, xs, ys, rs, ks, halfGap, gridRes, fillFraction) {
+        const xi = xs[idx], yi = ys[idx], ri = rs[idx];
+        const boxMinX = xi - ri - 1.5, boxMaxX = xi + ri + 1.5;
+        const boxMinY = yi - ri - 1.5, boxMaxY = yi + ri + 1.5;
+        const stepX = (boxMaxX - boxMinX) / gridRes;
+        const stepY = (boxMaxY - boxMinY) / gridRes;
+        const unitArea = stepX * stepY;
+        const aaW = Math.max(stepX, stepY) * 0.7;
+
+        const rowAreas = new Float64Array(gridRes);
+        const rowYs = new Float64Array(gridRes);
+        let totalArea = 0, sumX = 0, sumY = 0, bestDepth = 0;
+        let poleX = xi, poleY = yi;
+        let minX = Infinity, minY = Infinity, maxX = -Infinity, maxY = -Infinity;
+
+        for (let r = 0; r < gridRes; r++) {
+          const py = boxMinY + (r + 0.5) * stepY;
+          rowYs[r] = py;
+          let rArea = 0;
+          for (let c = 0; c < gridRes; c++) {
+            const px = boxMinX + (c + 0.5) * stepX;
+            const d = evalSingleCellSdf(idx, px, py, xs, ys, rs, ks, halfGap);
+            if (d < aaW) {
+              const cov = clamp(0.5 - d / (2 * aaW), 0, 1);
+              if (cov > 0) {
+                const a = cov * unitArea;
+                rArea += a;
+                sumX += px * a;
+                sumY += py * a;
+                if (cov > 0.35) {
+                  if (px < minX) minX = px;
+                  if (px > maxX) maxX = px;
+                  if (py < minY) minY = py;
+                  if (py > maxY) maxY = py;
+                }
+                if (-d > bestDepth) {
+                  bestDepth = -d;
+                  poleX = px;
+                  poleY = py;
+                }
+              }
+            }
+          }
+          rowAreas[r] = rArea;
+          totalArea += rArea;
+        }
+
+        if (totalArea < 1e-3 || !Number.isFinite(minX)) {
+          return {
+            area: 0, cx: xi, cy: yi, poleX: xi, poleY: yi,
+            minX: xi - ri, minY: yi - ri, maxX: xi + ri, maxY: yi + ri,
+            cutY: yi + ri + 4, measuredLiquidFraction: 0, naiveHeightFraction: 0, upperCavityY: yi,
+          };
+        }
+
+        const cx = sumX / totalArea;
+        const cy = sumY / totalArea;
+        const clampedFrac = clamp(fillFraction, 0, 1);
+        let cutY = maxY + 4;
+        let measuredLiquidFraction = 0;
+        let naiveHeightFraction = 0;
+
+        if (clampedFrac <= 0) {
+          cutY = maxY + 4;
+        } else if (clampedFrac >= 1) {
+          cutY = minY - 4;
+          measuredLiquidFraction = 1;
+          naiveHeightFraction = 1;
+        } else {
+          const targetLiq = totalArea * clampedFrac;
+          let accum = 0;
+          for (let r = gridRes - 1; r >= 0; r--) {
+            const ra = rowAreas[r];
+            if (accum + ra >= targetLiq && ra > 1e-9) {
+              const fracInRow = clamp((targetLiq - accum) / ra, 0, 1);
+              cutY = boxMinY + (r + 1) * stepY - fracInRow * stepY;
+              break;
+            }
+            accum += ra;
+          }
+          const evalLiqAt = (yCut) => {
+            let liqA = 0;
+            for (let r = 0; r < gridRes; r++) {
+              const rowTop = boxMinY + r * stepY;
+              const rowBot = rowTop + stepY;
+              if (rowBot <= yCut) continue;
+              if (rowTop >= yCut) liqA += rowAreas[r];
+              else liqA += rowAreas[r] * ((rowBot - yCut) / stepY);
+            }
+            return liqA;
+          };
+          let lo = Math.max(minY, cutY - stepY * 1.5);
+          let hi = Math.min(maxY, cutY + stepY * 1.5);
+          for (let it = 0; it < 8; it++) {
+            const mid = 0.5 * (lo + hi);
+            if (evalLiqAt(mid) > targetLiq) lo = mid;
+            else hi = mid;
+          }
+          cutY = 0.5 * (lo + hi);
+          measuredLiquidFraction = evalLiqAt(cutY) / totalArea;
+          naiveHeightFraction = clamp((maxY - cutY) / Math.max(maxY - minY, 1e-3), 0, 1);
+        }
+
+        let upperA = 0, upperSumY = 0;
+        const marginY = Math.max(6, (maxY - minY) * 0.06);
+        for (let r = 0; r < gridRes; r++) {
+          if (rowYs[r] < cutY - marginY) {
+            upperA += rowAreas[r];
+            upperSumY += rowYs[r] * rowAreas[r];
+          }
+        }
+        const upperCavityY = clampedFrac > 0.02 && upperA > totalArea * 0.12 ? upperSumY / upperA : cy;
+
+        return {
+          area: totalArea, cx, cy, poleX, poleY,
+          minX, minY, maxX, maxY, cutY,
+          measuredLiquidFraction, naiveHeightFraction, upperCavityY,
+        };
+      }
+
+      function solvePowerDiagramLayout(seeds, canvasW, canvasH, opts) {
+        const n = seeds.length;
+        const centerX = canvasW * 0.5;
+        const centerY = canvasH * 0.5;
+        const minDim = Math.min(canvasW, canvasH);
+        const gap = opts.gapPt;
+        const halfGap = gap * 0.5;
+
+        const totalTarget = minDim * minDim * opts.targetFillRatio;
+        const rawW = seeds.map((s, i) => (opts.areaWeights ? opts.areaWeights[i] : s.value));
+        const wSum = rawW.reduce((a, b) => a + b, 0) || 1;
+        const targetAreas = new Float64Array(n);
+        const xs = new Float64Array(n);
+        const ys = new Float64Array(n);
+        const rs = new Float64Array(n);
+        const ks = new Float64Array(n);
+        const ax = new Float64Array(n);
+        const ay = new Float64Array(n);
+        const spread = minDim * 0.36;
+
+        for (let i = 0; i < n; i++) {
+          const s = seeds[i];
+          const a = (rawW[i] / wSum) * totalTarget;
+          targetAreas[i] = a;
+          const eqR = Math.sqrt(a / Math.PI);
+          rs[i] = eqR * 1.07;
+          ks[i] = clamp(eqR * opts.cornerRatio, opts.minCornerK, opts.maxCornerK);
+          ax[i] = centerX + s.anchorX * spread;
+          ay[i] = centerY + s.anchorY * spread;
+          xs[i] = ax[i];
+          ys[i] = ay[i];
+        }
+
+        const fx = new Float64Array(n);
+        const fy = new Float64Array(n);
+        for (let iter = 0; iter < 38; iter++) {
+          fx.fill(0);
+          fy.fill(0);
+          for (let i = 0; i < n; i++) {
+            for (let j = i + 1; j < n; j++) {
+              let dx = xs[j] - xs[i], dy = ys[j] - ys[i];
+              let dist = Math.hypot(dx, dy);
+              if (dist < 1e-4) { dx = 1; dy = 0; dist = 1; }
+              const eqDist = (rs[i] + rs[j]) * opts.packFactor + halfGap;
+              if (dist < eqDist) {
+                const ov = (eqDist - dist) * 0.32;
+                const ux = dx / dist, uy = dy / dist;
+                fx[i] -= ux * ov; fy[i] -= uy * ov;
+                fx[j] += ux * ov; fy[j] += uy * ov;
+              } else if (dist < eqDist * 1.38) {
+                const pull = (dist - eqDist) * 0.032;
+                const ux = dx / dist, uy = dy / dist;
+                fx[i] += ux * pull; fy[i] += uy * pull;
+                fx[j] -= ux * pull; fy[j] -= uy * pull;
+              }
+            }
+          }
+          for (let i = 0; i < n; i++) {
+            const poly = computeLaguerreCellPolygon(i, xs, ys, rs, halfGap);
+            const { area, cx, cy } = polygonAreaAndCentroid(poly);
+            xs[i] += fx[i] + (ax[i] - xs[i]) * opts.anchorStrength + (centerX - xs[i]) * 0.014 + (area > 1 ? (cx - xs[i]) * 0.14 : 0);
+            ys[i] += fy[i] + (ay[i] - ys[i]) * opts.anchorStrength + (centerY - ys[i]) * 0.014 + (area > 1 ? (cy - ys[i]) * 0.14 : 0);
+            if (area > 1) {
+              rs[i] *= Math.pow(clamp(targetAreas[i] / area, 0.72, 1.38), 0.34);
+            }
+          }
+          let bMinX = Infinity, bMaxX = -Infinity, bMinY = Infinity, bMaxY = -Infinity;
+          for (let i = 0; i < n; i++) {
+            bMinX = Math.min(bMinX, xs[i] - rs[i]);
+            bMaxX = Math.max(bMaxX, xs[i] + rs[i]);
+            bMinY = Math.min(bMinY, ys[i] - rs[i]);
+            bMaxY = Math.max(bMaxY, ys[i] + rs[i]);
+          }
+          const sx = centerX - 0.5 * (bMinX + bMaxX);
+          const sy = centerY - 0.5 * (bMinY + bMaxY);
+          for (let i = 0; i < n; i++) { xs[i] += sx * 0.5; ys[i] += sy * 0.5; }
+        }
+
+        let fitMinX = Infinity, fitMaxX = -Infinity, fitMinY = Infinity, fitMaxY = -Infinity;
+        for (let i = 0; i < n; i++) {
+          fitMinX = Math.min(fitMinX, xs[i] - rs[i]);
+          fitMaxX = Math.max(fitMaxX, xs[i] + rs[i]);
+          fitMinY = Math.min(fitMinY, ys[i] - rs[i]);
+          fitMaxY = Math.max(fitMaxY, ys[i] + rs[i]);
+        }
+        const rawSpanW = Math.max(fitMaxX - fitMinX, 1);
+        const rawSpanH = Math.max(fitMaxY - fitMinY, 1);
+        const margin = Math.max(18, minDim * 0.068);
+        const uScale = Math.min(1.0, Math.max(canvasW - margin * 2, 60) / rawSpanW, Math.max(canvasH - margin * 2, 60) / rawSpanH);
+        const rawCx = 0.5 * (fitMinX + fitMaxX), rawCy = 0.5 * (fitMinY + fitMaxY);
+        for (let i = 0; i < n; i++) {
+          xs[i] = centerX + (xs[i] - rawCx) * uScale;
+          ys[i] = centerY + (ys[i] - rawCy) * uScale;
+          rs[i] *= uScale;
+          targetAreas[i] *= uScale * uScale;
+          const eqR = Math.sqrt(targetAreas[i] / Math.PI);
+          ks[i] = clamp(eqR * opts.cornerRatio, opts.minCornerK, opts.maxCornerK);
+        }
+
+        // Stage 2: Exact rendered SDF area calibration -> R^2 >= 0.9998, CV < 0.25%
+        const meas = new Float64Array(n);
+        for (let iter = 0; iter < 22; iter++) {
+          const res = iter < 12 ? 26 : 36;
+          for (let i = 0; i < n; i++) {
+            meas[i] = scanCellSdf(i, xs, ys, rs, ks, halfGap, res, 0).area;
+          }
+          let maxErr = 0;
+          for (let i = 0; i < n; i++) {
+            const ratio = targetAreas[i] / Math.max(meas[i], 1);
+            maxErr = Math.max(maxErr, Math.abs(ratio - 1));
+            rs[i] *= Math.pow(clamp(ratio, 0.82, 1.22), iter < 14 ? 0.46 : 0.38);
+          }
+          if (maxErr < 0.0012 && iter >= 12) break;
+        }
+
+        // Stage 3: High-res (64x64) exact measurement & exact Budget waterline CDF
+        let cMinX = Infinity, cMaxX = -Infinity, cMinY = Infinity, cMaxY = -Infinity;
+        const scans = new Array(n);
+        for (let i = 0; i < n; i++) {
+          const sc = scanCellSdf(i, xs, ys, rs, ks, halfGap, 64, opts.isBudget ? seeds[i].fillFraction : 1);
+          scans[i] = sc;
+          cMinX = Math.min(cMinX, sc.minX); cMaxX = Math.max(cMaxX, sc.maxX);
+          cMinY = Math.min(cMinY, sc.minY); cMaxY = Math.max(cMaxY, sc.maxY);
+        }
+        const recX = centerX - 0.5 * (cMinX + cMaxX);
+        const recY = centerY - 0.5 * (cMinY + cMaxY);
+        const clusterWidth = Math.max(cMaxX - cMinX, 60);
+        const clusterHeight = Math.max(cMaxY - cMinY, 60);
+        const clusterSpan = 0.5 * (clusterWidth + clusterHeight);
+        const membraneOffset = clamp(clusterSpan * 0.033, 8.5, 18.0);
+        const membraneRimW = membraneOffset * 0.88;
+        const membraneSmoothK = clamp(clusterSpan * 0.095, 22.0, 56.0);
+
+        const cells = seeds.map((s, i) => {
+          const sc = scans[i];
+          const eqR = Math.sqrt(Math.max(sc.area, 1) / Math.PI);
+          const bevelW = clamp(eqR * 0.41, 9.5, clusterSpan * 0.115);
+          const lx = lerp(sc.cx, sc.poleX, 0.35) + recX;
+          const ly = (opts.isBudget && s.fillFraction > 0.04 ? sc.upperCavityY : lerp(sc.cy, sc.poleY, 0.35)) + recY;
+          return {
+            id: s.id, label: s.label, secondaryText: s.secondaryText, value: s.value,
+            groupId: s.groupId, drillable: s.drillable,
+            x: xs[i] + recX, y: ys[i] + recY, r: rs[i], cornerK: ks[i], bevelW,
+            targetArea: targetAreas[i], measuredArea: sc.area,
+            labelX: lx, labelY: ly,
+            minX: sc.minX + recX, minY: sc.minY + recY, maxX: sc.maxX + recX, maxY: sc.maxY + recY,
+            fillFraction: s.fillFraction, budgetAmount: s.budgetAmount, spentAmount: s.spentAmount,
+            liquidCutY: sc.cutY + recY,
+            measuredLiquidFraction: sc.measuredLiquidFraction,
+            naiveHeightFraction: sc.naiveHeightFraction,
+            phaseX: s.phaseX, phaseY: s.phaseY, freqX: s.freqX, freqY: s.freqY,
+          };
+        });
+
+        return { cells, gap, clusterWidth, clusterHeight, membraneOffset, membraneRimW, membraneSmoothK };
+      }
+
+      /* =====================================================================
+       * 4. Build Exact Mode Seeds & Pre-Solve All 4 Layouts
+       * ===================================================================== */
+      function buildRootSeeds() {
+        const anchors = {
+          rent: [0.22, 0.05, 0.3, 1.4, 1.28, 1.11],
+          groceries: [-0.52, 0.22, 2.1, 4.3, 1.41, 1.19],
+          'eating-out': [-0.26, -0.56, 0.8, 2.7, 1.33, 1.24],
+          shopping: [0.16, 0.72, 3.6, 0.9, 1.47, 1.16],
+          bills: [-0.56, -0.22, 4.9, 1.8, 1.22, 1.38],
+          transit: [0.18, -0.64, 3.94, 5.84, 1.33, 1.24],
+          health: [-0.21, 0.56, 1.7, 3.2, 1.52, 1.29],
+        };
+        return CATEGORIES.map((c) => {
+          const a = anchors[c.id];
+          return {
+            id: c.id, label: c.label, value: c.spent, secondaryText: fmtDollar(c.spent),
+            anchorX: a[0], anchorY: a[1], groupId: 0, fillFraction: 1,
+            budgetAmount: c.budget, spentAmount: c.spent, drillable: Boolean(c.children),
+            phaseX: a[2], phaseY: a[3], freqX: a[4], freqY: a[5],
+          };
+        });
+      }
+
+      function buildMitosisSeeds() {
+        const eo = CATEGORIES.find((c) => c.id === 'eating-out');
+        const siblings = CATEGORIES.filter((c) => c.id !== 'eating-out');
+        const daughters = eo.children;
+        const sibAnchors = {
+          rent: [0.42, 0.24, 0.3, 1.4, 1.28, 1.11],
+          groceries: [-0.42, 0.68, 2.1, 4.3, 1.41, 1.19],
+          shopping: [0.18, 0.84, 3.6, 0.9, 1.47, 1.16],
+          bills: [-0.74, 0.16, 4.9, 1.8, 1.22, 1.38],
+          transit: [0.42, -0.22, 3.94, 5.84, 1.33, 1.24],
+          health: [-0.07, 0.64, 1.7, 3.2, 1.52, 1.29],
+        };
+        const dauAnchors = {
+          'philz-coffee': [-0.26, -0.64, 0.5, 2.3, 1.36, 1.18],
+          'zuni-cafe': [0.24, -0.64, 1.9, 0.6, 1.27, 1.42],
+          'burma-love': [-0.52, -0.18, 3.4, 4.7, 1.44, 1.21],
+          tartine: [-0.01, -0.15, 5.1, 1.5, 1.31, 1.35],
+          souvla: [-0.28, 0.31, 2.6, 3.9, 1.39, 1.15],
+        };
+        const sibTotal = siblings.reduce((s, c) => s + c.spent, 0);
+        const dauTotal = daughters.reduce((s, c) => s + c.spent, 0);
+        const seeds = [];
+        const areaWeights = [];
+        for (const s of siblings) {
+          const a = sibAnchors[s.id];
+          seeds.push({
+            id: s.id, label: s.label, value: s.spent, secondaryText: fmtDollar(s.spent),
+            anchorX: a[0], anchorY: a[1], groupId: 0, fillFraction: 1,
+            budgetAmount: s.budget, spentAmount: s.spent, drillable: false,
+            phaseX: a[2], phaseY: a[3], freqX: a[4], freqY: a[5],
+          });
+          areaWeights.push((s.spent / sibTotal) * 0.53);
+        }
+        for (const d of daughters) {
+          const a = dauAnchors[d.id];
+          seeds.push({
+            id: d.id, label: d.label, value: d.spent, secondaryText: fmtDollar(d.spent),
+            anchorX: a[0], anchorY: a[1], groupId: 1, fillFraction: 1,
+            budgetAmount: d.spent, spentAmount: d.spent, drillable: false,
+            phaseX: a[2], phaseY: a[3], freqX: a[4], freqY: a[5],
+          });
+          areaWeights.push((d.spent / dauTotal) * 0.47);
+        }
+        return { seeds, areaWeights };
+      }
+
+      function buildBudgetSeeds() {
+        const anchors = {
+          rent: [-0.22, 0.16, 0.4, 1.6, 1.24, 1.12],
+          groceries: [0.36, -0.32, 2.3, 0.8, 1.38, 1.21],
+          shopping: [-0.30, -0.48, 3.8, 2.5, 1.31, 1.29],
+          bills: [0.56, 0.09, 1.1, 4.4, 1.45, 1.17],
+          'eating-out': [0.46, 0.48, 4.6, 1.9, 1.29, 1.34],
+          health: [0.06, -0.78, 2.9, 5.2, 1.42, 1.25],
+          transit: [0.11, 0.78, 5.5, 3.1, 1.35, 1.19],
+        };
+        return CATEGORIES.map((c) => {
+          const left = c.budget - c.spent;
+          const a = anchors[c.id];
+          return {
+            id: c.id, label: c.label, value: c.budget,
+            secondaryText: left === 0 ? 'Paid' : left > 0 ? `${fmtDollar(left)} left` : `${fmtDollar(-left)} over`,
+            anchorX: a[0], anchorY: a[1], groupId: 0,
+            fillFraction: clamp(left / c.budget, 0, 1),
+            budgetAmount: c.budget, spentAmount: c.spent, drillable: false,
+            phaseX: a[2], phaseY: a[3], freqX: a[4], freqY: a[5],
+          };
+        });
+      }
+
+      function buildYearlySeeds() {
+        const anchors = {
+          aug: [-0.46, -0.68], nov: [0.09, -0.82],
+          may: [-0.62, -0.15], mar: [-0.04, -0.30], jun: [0.51, -0.46],
+          oct: [-0.67, 0.42], feb: [-0.14, 0.25], jan: [0.39, 0.08],
+          jul: [-0.26, 0.80], apr: [0.27, 0.62], sep: [0.76, 0.47],
+        };
+        return MONTHS_2026.map((m, i) => {
+          const a = anchors[m.id];
+          return {
+            id: m.id, label: m.label, value: m.spent, secondaryText: fmtDollar(m.spent),
+            anchorX: a[0], anchorY: a[1], groupId: 0, fillFraction: 1,
+            budgetAmount: m.spent, spentAmount: m.spent, drillable: false,
+            phaseX: i * 1.37 + 0.4, phaseY: i * 2.13 + 0.9,
+            freqX: 1.18 + (i % 4) * 0.09, freqY: 1.12 + ((i + 2) % 4) * 0.08,
+          };
+        });
+      }
+
+      const PHONE_W = 353, PHONE_H = 344;
+      const YEARLY_W = 424, YEARLY_H = 506;
+
+      const mitBuilt = buildMitosisSeeds();
+      const LAYOUTS = {
+        rootSpent: solvePowerDiagramLayout(buildRootSeeds(), PHONE_W, PHONE_H, {
+          targetFillRatio: 0.56, gapPt: 4.4, packFactor: 0.942, anchorStrength: 0.048,
+          cornerRatio: 0.42, minCornerK: 8.5, maxCornerK: 22.0, isBudget: false,
+        }),
+        mitosisSettled: solvePowerDiagramLayout(mitBuilt.seeds, PHONE_W, PHONE_H, {
+          targetFillRatio: 0.56, gapPt: 4.4, packFactor: 0.94, anchorStrength: 0.058,
+          cornerRatio: 0.42, minCornerK: 8.0, maxCornerK: 20.0, isBudget: false,
+          areaWeights: mitBuilt.areaWeights,
+        }),
+        budget: solvePowerDiagramLayout(buildBudgetSeeds(), PHONE_W, PHONE_H, {
+          targetFillRatio: 0.55, gapPt: 4.5, packFactor: 0.942, anchorStrength: 0.052,
+          cornerRatio: 0.42, minCornerK: 8.5, maxCornerK: 22.0, isBudget: true,
+        }),
+        yearly: solvePowerDiagramLayout(buildYearlySeeds(), YEARLY_W, YEARLY_H, {
+          targetFillRatio: 0.62, gapPt: 6.4, packFactor: 0.945, anchorStrength: 0.055,
+          cornerRatio: 0.42, minCornerK: 12.0, maxCornerK: 25.0, isBudget: false,
+        }),
+      };
+
+      /* =====================================================================
+       * 5. WebGL2 Single-Pass SDF Renderer + Canvas2D Exact Fallback
+       * ===================================================================== */
+      const VS_SRC = `#version 300 es
+precision highp float;
+const vec2 POS[3] = vec2[3](vec2(-1.0, -1.0), vec2(3.0, -1.0), vec2(-1.0, 3.0));
+void main() { gl_Position = vec4(POS[gl_VertexID], 0.0, 1.0); }`;
+
+      const FS_SRC = `#version 300 es
+precision highp float;
+const int MAX_CELLS = 16;
+uniform vec2 uResolution;
+uniform float uDpr;
+uniform int uCount;
+uniform vec4 uPosRad[MAX_CELLS];
+uniform vec4 uStyle[MAX_CELLS];
+uniform float uGap;
+uniform float uDaughterGap;
+uniform int uIsCleaved;
+uniform int uIsBudget;
+uniform float uFuseK;
+uniform float uMemOffset;
+uniform float uMemRimW;
+uniform float uMemSmoothK;
+uniform vec3 uBgColor;
+uniform vec4 uTouchDot;
+uniform float uTouchDark;
+out vec4 outColor;
+
+float sminPoly(float a, float b, float k) {
+  if (k <= 0.0001) return min(a, b);
+  float h = clamp(0.5 + 0.5 * (b - a) / k, 0.0, 1.0);
+  return mix(b, a, h) - k * h * (1.0 - h);
+}
+
+float evalCellSdf(int idx, vec2 p, bool skipSameGroup) {
+  vec4 ci = uPosRad[idx];
+  vec2 pi = ci.xy;
+  float ri = ci.z;
+  float wi = ri * ri;
+  float k = ci.w;
+  float myGroup = uStyle[idx].y;
+
+  float dDisk = length(p - pi) - ri;
+  float m1 = dDisk;
+
+  for (int j = 0; j < MAX_CELLS; j++) {
+    if (j >= uCount) break;
+    if (j == idx) continue;
+    float otherGroup = uStyle[j].y;
+    bool bothDaughters = (myGroup > 0.5 && otherGroup > 0.5);
+    if (skipSameGroup && bothDaughters) continue;
+
+    vec4 cj = uPosRad[j];
+    vec2 v = cj.xy - pi;
+    float d2 = dot(v, v);
+    if (d2 < 0.0001) continue;
+    float dist = sqrt(d2);
+    float invD = 1.0 / dist;
+    vec2 n = v * invD;
+    float wj = cj.z * cj.z;
+    float halfG = (bothDaughters ? uDaughterGap : uGap) * 0.5;
+    float shift = 0.5 * dist + (wi - wj) * 0.5 * invD - halfG;
+    float dPlane = dot(p - pi, n) - shift;
+    if (dPlane > m1) m1 = dPlane;
+  }
+
+  if (k <= 0.0001) return m1;
+  float s = k * 0.36;
+  float invS = 1.0 / s;
+  float expSum = exp(max(-24.0, (dDisk - m1) * invS));
+  for (int j = 0; j < MAX_CELLS; j++) {
+    if (j >= uCount) break;
+    if (j == idx) continue;
+    float otherGroup = uStyle[j].y;
+    bool bothDaughters = (myGroup > 0.5 && otherGroup > 0.5);
+    if (skipSameGroup && bothDaughters) continue;
+
+    vec4 cj = uPosRad[j];
+    vec2 v = cj.xy - pi;
+    float d2 = dot(v, v);
+    if (d2 < 0.0001) continue;
+    float dist = sqrt(d2);
+    float invD = 1.0 / dist;
+    vec2 n = v * invD;
+    float wj = cj.z * cj.z;
+    float halfG = (bothDaughters ? uDaughterGap : uGap) * 0.5;
+    float shift = 0.5 * dist + (wi - wj) * 0.5 * invD - halfG;
+    float dPlane = dot(p - pi, n) - shift;
+    float arg = (dPlane - m1) * invS;
+    if (arg > -24.0) expSum += exp(arg);
+  }
+  return m1 + s * log(expSum);
+}
+
+vec3 shadeCellColor(float dCell, float bevelW, float litFactor, float cutY, float py, float aa) {
+  float edgeT = clamp(1.0 + dCell / max(bevelW, 1.0), 0.0, 1.0);
+  edgeT = edgeT * edgeT;
+  const vec3 BRIGHT_CORE = vec3(186.0, 204.0, 164.0) / 255.0;
+  const vec3 BRIGHT_DELTA = vec3(35.0, 36.0, 30.0) / 255.0;
+  vec3 brightFill = BRIGHT_CORE - BRIGHT_DELTA * edgeT;
+  const vec3 DARK_CORE = vec3(11.0, 11.0, 9.0) / 255.0;
+  const vec3 DARK_RIM = vec3(61.0, 68.0, 52.0) / 255.0;
+  vec3 darkFill = mix(DARK_CORE, DARK_RIM, edgeT);
+  if (uIsBudget == 1) {
+    float isLiq = smoothstep(cutY - aa, cutY + aa, py);
+    return mix(darkFill, brightFill, isLiq);
+  }
+  return mix(darkFill, brightFill, litFactor);
+}
+
+void main() {
+  vec2 p = vec2(gl_FragCoord.x / uDpr, uResolution.y - gl_FragCoord.y / uDpr);
+  float aa = 0.85 / max(uDpr, 1.0);
+  vec3 col = uBgColor;
+
+  float dMem = 1e6;
+  float bestD = 1e6;
+  int bestIdx = -1;
+  bool mergedMode = (uIsCleaved == 0);
+  float dMerged = 1e6;
+  float mergedBevelSum = 0.0;
+  float mergedWeightSum = 0.0;
+
+  for (int i = 0; i < MAX_CELLS; i++) {
+    if (i >= uCount) break;
+    float grp = uStyle[i].y;
+    if (mergedMode && grp > 0.5) {
+      float di = evalCellSdf(i, p, true);
+      dMerged = (dMerged > 1e5) ? di : sminPoly(dMerged, di, uFuseK);
+      float w = exp(-max(di, 0.0) * 0.05);
+      mergedBevelSum += uStyle[i].w * w;
+      mergedWeightSum += w;
+    } else {
+      float di = evalCellSdf(i, p, false);
+      dMem = (dMem > 1e5) ? di : sminPoly(dMem, di, uMemSmoothK);
+      if (di < bestD) { bestD = di; bestIdx = i; }
+    }
+  }
+  if (mergedMode && dMerged < 1e5) {
+    dMem = (dMem > 1e5) ? dMerged : sminPoly(dMem, dMerged, uMemSmoothK);
+  }
+
+  float dMemOuter = dMem - uMemOffset;
+  float memMask = 1.0 - smoothstep(-aa, aa, dMemOuter);
+  if (memMask > 0.001) {
+    float memRim = pow(clamp(1.0 + dMemOuter / max(uMemRimW, 1.0), 0.0, 1.0), 1.65);
+    const vec3 MEM_CAVITY = vec3(30.0, 33.0, 26.0) / 255.0;
+    const vec3 MEM_RIM = vec3(64.0, 72.0, 51.0) / 255.0;
+    col = mix(col, mix(MEM_CAVITY, MEM_RIM, memRim), memMask);
+  }
+
+  if (bestIdx >= 0) {
+    float cellMask = 1.0 - smoothstep(-aa, aa, bestD);
+    if (cellMask > 0.001) {
+      vec4 st = uStyle[bestIdx];
+      col = mix(col, shadeCellColor(bestD, st.w, st.x, st.z, p.y, aa), cellMask);
+    }
+  }
+
+  if (mergedMode && dMerged < 1e5) {
+    float mMask = 1.0 - smoothstep(-aa, aa, dMerged);
+    if (mMask > 0.001) {
+      float mBevel = mergedWeightSum > 0.0001 ? (mergedBevelSum / mergedWeightSum) : 16.0;
+      col = mix(col, shadeCellColor(dMerged, mBevel, 1.0, -1000.0, p.y, aa), mMask);
+    }
+  }
+
+  if (uTouchDot.w > 0.001) {
+    float dDot = length(p - uTouchDot.xy) - uTouchDot.z;
+    float dotMask = (1.0 - smoothstep(-aa * 1.5, aa * 1.5, dDot)) * uTouchDot.w;
+    vec3 dotRgb = (uTouchDark > 0.5) ? vec3(0.0) : vec3(1.0);
+    col = mix(col, dotRgb, dotMask);
+  }
+
+  outColor = vec4(col, 1.0);
+}`;
+
+      function createRenderer(canvas, forceCanvas2D) {
+        if (!forceCanvas2D) {
+          try {
+            const gl = canvas.getContext('webgl2', {
+              alpha: false, antialias: false, depth: false, stencil: false,
+              powerPreference: 'high-performance', preserveDrawingBuffer: true,
+            });
+            if (gl) {
+              const compile = (type, src) => {
+                const s = gl.createShader(type);
+                gl.shaderSource(s, src);
+                gl.compileShader(s);
+                if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) throw new Error(gl.getShaderInfoLog(s));
+                return s;
+              };
+              const vs = compile(gl.VERTEX_SHADER, VS_SRC);
+              const fs = compile(gl.FRAGMENT_SHADER, FS_SRC);
+              const prog = gl.createProgram();
+              gl.attachShader(prog, vs); gl.attachShader(prog, fs); gl.linkProgram(prog);
+              gl.deleteShader(vs); gl.deleteShader(fs);
+              if (!gl.getProgramParameter(prog, gl.LINK_STATUS)) throw new Error(gl.getProgramInfoLog(prog));
+              const vao = gl.createVertexArray();
+              const locs = {
+                uResolution: gl.getUniformLocation(prog, 'uResolution'),
+                uDpr: gl.getUniformLocation(prog, 'uDpr'),
+                uCount: gl.getUniformLocation(prog, 'uCount'),
+                uPosRad: gl.getUniformLocation(prog, 'uPosRad[0]'),
+                uStyle: gl.getUniformLocation(prog, 'uStyle[0]'),
+                uGap: gl.getUniformLocation(prog, 'uGap'),
+                uDaughterGap: gl.getUniformLocation(prog, 'uDaughterGap'),
+                uIsCleaved: gl.getUniformLocation(prog, 'uIsCleaved'),
+                uIsBudget: gl.getUniformLocation(prog, 'uIsBudget'),
+                uFuseK: gl.getUniformLocation(prog, 'uFuseK'),
+                uMemOffset: gl.getUniformLocation(prog, 'uMemOffset'),
+                uMemRimW: gl.getUniformLocation(prog, 'uMemRimW'),
+                uMemSmoothK: gl.getUniformLocation(prog, 'uMemSmoothK'),
+                uBgColor: gl.getUniformLocation(prog, 'uBgColor'),
+                uTouchDot: gl.getUniformLocation(prog, 'uTouchDot'),
+                uTouchDark: gl.getUniformLocation(prog, 'uTouchDark'),
+              };
+              const posRadBuf = new Float32Array(MAX_SHADER_CELLS * 4);
+              const styleBuf = new Float32Array(MAX_SHADER_CELLS * 4);
+              return {
+                type: 'webgl2',
+                render(frame, logicalW, logicalH, dpr) {
+                  if (gl.isContextLost()) return;
+                  const pw = Math.max(1, Math.round(logicalW * dpr));
+                  const ph = Math.max(1, Math.round(logicalH * dpr));
+                  if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+                  gl.viewport(0, 0, pw, ph);
+                  gl.useProgram(prog);
+                  gl.bindVertexArray(vao);
+                  const count = Math.min(frame.cells.length, MAX_SHADER_CELLS);
+                  for (let i = 0; i < count; i++) {
+                    const c = frame.cells[i];
+                    const o = i * 4;
+                    posRadBuf[o] = c.x; posRadBuf[o + 1] = c.y; posRadBuf[o + 2] = c.r; posRadBuf[o + 3] = c.cornerK;
+                    styleBuf[o] = c.litFactor; styleBuf[o + 1] = c.groupId; styleBuf[o + 2] = c.liquidCutY; styleBuf[o + 3] = c.bevelW;
+                  }
+                  gl.uniform2f(locs.uResolution, logicalW, logicalH);
+                  gl.uniform1f(locs.uDpr, dpr);
+                  gl.uniform1i(locs.uCount, count);
+                  gl.uniform4fv(locs.uPosRad, posRadBuf);
+                  gl.uniform4fv(locs.uStyle, styleBuf);
+                  gl.uniform1f(locs.uGap, frame.gap);
+                  gl.uniform1f(locs.uDaughterGap, frame.daughterGap);
+                  gl.uniform1i(locs.uIsCleaved, frame.isCleaved ? 1 : 0);
+                  gl.uniform1i(locs.uIsBudget, frame.mode === 'budget' ? 1 : 0);
+                  gl.uniform1f(locs.uFuseK, frame.fuseK);
+                  gl.uniform1f(locs.uMemOffset, frame.membraneOffset);
+                  gl.uniform1f(locs.uMemRimW, frame.membraneRimW);
+                  gl.uniform1f(locs.uMemSmoothK, frame.membraneSmoothK);
+                  gl.uniform3f(locs.uBgColor, frame.bgRgb[0], frame.bgRgb[1], frame.bgRgb[2]);
+                  gl.uniform4f(locs.uTouchDot, frame.touchDot.x, frame.touchDot.y, frame.touchDot.radius, frame.touchDot.active ? frame.touchDot.alpha : 0);
+                  gl.uniform1f(locs.uTouchDark, frame.touchDot.isDarkDot ? 1 : 0);
+                  gl.drawArrays(gl.TRIANGLES, 0, 3);
+                  gl.bindVertexArray(null);
+                },
+              };
+            }
+          } catch (_) { /* fall back to Canvas2D */ }
+        }
+
+        // Software Canvas2D exact SDF fallback
+        const ctx = canvas.getContext('2d');
+        const off = document.createElement('canvas');
+        const offCtx = off.getContext('2d');
+        let img = null;
+        return {
+          type: 'canvas2d',
+          render(frame, logicalW, logicalH, dpr) {
+            const pw = Math.max(1, Math.round(logicalW * dpr));
+            const ph = Math.max(1, Math.round(logicalH * dpr));
+            if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+            const scale = 0.5;
+            const sw = Math.max(1, Math.round(logicalW * scale));
+            const sh = Math.max(1, Math.round(logicalH * scale));
+            if (off.width !== sw || off.height !== sh) { off.width = sw; off.height = sh; img = offCtx.createImageData(sw, sh); }
+            const data = img.data;
+            const n = frame.cells.length;
+            const xs = new Float64Array(n), ys = new Float64Array(n), rs = new Float64Array(n), ks = new Float64Array(n), grps = new Int32Array(n);
+            for (let i = 0; i < n; i++) {
+              const c = frame.cells[i];
+              xs[i] = c.x; ys[i] = c.y; rs[i] = c.r; ks[i] = c.cornerK; grps[i] = c.groupId;
+            }
+            const bgR = frame.bgRgb[0] * 255, bgG = frame.bgRgb[1] * 255, bgB = frame.bgRgb[2] * 255;
+            const halfGap = frame.gap * 0.5, mergedMode = !frame.isCleaved, aa = 1.1 / scale;
+            const smin = (a, b, k) => {
+              if (k <= 1e-4) return Math.min(a, b);
+              const h = clamp(0.5 + 0.5 * (b - a) / k, 0, 1);
+              return b + (a - b) * h - k * h * (1 - h);
+            };
+            for (let pyI = 0; pyI < sh; pyI++) {
+              const py = (pyI + 0.5) / scale;
+              for (let pxI = 0; pxI < sw; pxI++) {
+                const px = (pxI + 0.5) / scale;
+                let dMem = 1e6, bestD = 1e6, bestIdx = -1, dMerged = 1e6;
+                for (let i = 0; i < n; i++) {
+                  if (mergedMode && grps[i] === 1) {
+                    const di = evalSingleCellSdf(i, px, py, xs, ys, rs, ks, halfGap, grps, true);
+                    dMerged = dMerged > 1e5 ? di : smin(dMerged, di, frame.fuseK);
+                  } else {
+                    const di = evalSingleCellSdf(i, px, py, xs, ys, rs, ks, halfGap);
+                    dMem = dMem > 1e5 ? di : smin(dMem, di, frame.membraneSmoothK);
+                    if (di < bestD) { bestD = di; bestIdx = i; }
+                  }
+                }
+                if (mergedMode && dMerged < 1e5) dMem = dMem > 1e5 ? dMerged : smin(dMem, dMerged, frame.membraneSmoothK);
+                let r = bgR, g = bgG, b = bgB;
+                const dMemOuter = dMem - frame.membraneOffset;
+                const memMask = 1 - smoothstep01((dMemOuter + aa) / (2 * aa));
+                if (memMask > 0.001) {
+                  const rim = Math.pow(clamp(1 + dMemOuter / Math.max(frame.membraneRimW, 1), 0, 1), 1.65);
+                  r = lerp(r, lerp(30, 64, rim), memMask);
+                  g = lerp(g, lerp(33, 72, rim), memMask);
+                  b = lerp(b, lerp(26, 51, rim), memMask);
+                }
+                const shadeInto = (dCell, bevelW, lit, cutY) => {
+                  const m = 1 - smoothstep01((dCell + aa) / (2 * aa));
+                  if (m <= 0.001) return;
+                  const et = clamp(1 + dCell / Math.max(bevelW, 1), 0, 1);
+                  const e2 = et * et;
+                  const tLit = frame.mode === 'budget' ? smoothstep01((py - cutY + aa) / (2 * aa)) : lit;
+                  r = lerp(r, lerp(lerp(11, 61, e2), 186 - 35 * e2, tLit), m);
+                  g = lerp(g, lerp(lerp(11, 68, e2), 204 - 36 * e2, tLit), m);
+                  b = lerp(b, lerp(lerp(9, 52, e2), 164 - 30 * e2, tLit), m);
+                };
+                if (bestIdx >= 0) {
+                  const bc = frame.cells[bestIdx];
+                  shadeInto(bestD, bc.bevelW, bc.litFactor, bc.liquidCutY);
+                }
+                if (mergedMode && dMerged < 1e5) shadeInto(dMerged, 16, 1, -1000);
+                const offIdx = (pyI * sw + pxI) * 4;
+                data[offIdx] = r; data[offIdx + 1] = g; data[offIdx + 2] = b; data[offIdx + 3] = 255;
+              }
+            }
+            offCtx.putImageData(img, 0, 0);
+            ctx.setTransform(1, 0, 0, 1, 0, 0);
+            ctx.imageSmoothingEnabled = true;
+            ctx.drawImage(off, 0, 0, pw, ph);
+          },
+        };
+      }
+
+      /* =====================================================================
+       * 6. Frame Builder & Crisp Pixel-Snapped Label Overlay
+       * ===================================================================== */
+      function buildFrameSnapshot(mode, u, tSec, freezeDrift, touchDot) {
+        const driftScale = freezeDrift ? 0 : 1;
+
+        if (mode === 'budget') {
+          return {
+            mode, u: 0, isCleaved: true,
+            cells: LAYOUTS.budget.cells.map((c) => {
+              const dx = Math.sin(tSec * c.freqX + c.phaseX) * 1.15 * driftScale;
+              const dy = Math.cos(tSec * c.freqY + c.phaseY) * 1.15 * driftScale;
+              return {
+                ...c, x: c.x + dx, y: c.y + dy,
+                litFactor: 1, liquidCutY: c.liquidCutY + dy, isBudget: true,
+                labelX: c.labelX + dx, labelY: c.labelY + dy,
+                labelOpacity: 1, textDarkToLight: 1,
+              };
+            }),
+            gap: LAYOUTS.budget.gap, daughterGap: LAYOUTS.budget.gap, fuseK: 0,
+            membraneOffset: LAYOUTS.budget.membraneOffset,
+            membraneRimW: LAYOUTS.budget.membraneRimW,
+            membraneSmoothK: LAYOUTS.budget.membraneSmoothK,
+            bgRgb: [10 / 255, 10 / 255, 8 / 255],
+            parentGhostLabel: null,
+            touchDot,
+          };
+        }
+
+        if (mode === 'yearly') {
+          return {
+            mode, u: 0, isCleaved: true,
+            cells: LAYOUTS.yearly.cells.map((c) => {
+              const dx = Math.sin(tSec * c.freqX + c.phaseX) * 1.35 * driftScale;
+              const dy = Math.cos(tSec * c.freqY + c.phaseY) * 1.35 * driftScale;
+              return {
+                ...c, x: c.x + dx, y: c.y + dy,
+                litFactor: 1, liquidCutY: -1000, isBudget: false,
+                labelX: c.labelX + dx, labelY: c.labelY + dy,
+                labelOpacity: 1, textDarkToLight: 0,
+              };
+            }),
+            gap: LAYOUTS.yearly.gap, daughterGap: LAYOUTS.yearly.gap, fuseK: 0,
+            membraneOffset: LAYOUTS.yearly.membraneOffset,
+            membraneRimW: LAYOUTS.yearly.membraneRimW,
+            membraneSmoothK: LAYOUTS.yearly.membraneSmoothK,
+            bgRgb: [7 / 255, 7 / 255, 7 / 255],
+            parentGhostLabel: null,
+            touchDot,
+          };
+        }
+
+        const clampedU = clamp(u, 0, 1);
+        if (clampedU <= 0.0005) {
+          return {
+            mode: 'spent', u: 0, isCleaved: true,
+            cells: LAYOUTS.rootSpent.cells.map((c) => {
+              const dx = Math.sin(tSec * c.freqX + c.phaseX) * 1.25 * driftScale;
+              const dy = Math.cos(tSec * c.freqY + c.phaseY) * 1.25 * driftScale;
+              return {
+                ...c, x: c.x + dx, y: c.y + dy,
+                litFactor: 1, liquidCutY: -1000, isBudget: false,
+                labelX: c.labelX + dx, labelY: c.labelY + dy,
+                labelOpacity: 1, textDarkToLight: 0,
+              };
+            }),
+            gap: LAYOUTS.rootSpent.gap, daughterGap: LAYOUTS.rootSpent.gap, fuseK: 0,
+            membraneOffset: LAYOUTS.rootSpent.membraneOffset,
+            membraneRimW: LAYOUTS.rootSpent.membraneRimW,
+            membraneSmoothK: LAYOUTS.rootSpent.membraneSmoothK,
+            bgRgb: [10 / 255, 10 / 255, 8 / 255],
+            parentGhostLabel: null,
+            touchDot,
+          };
+        }
+
+        const rootById = new Map(LAYOUTS.rootSpent.cells.map((c) => [c.id, c]));
+        const eoRoot = rootById.get('eating-out');
+        const posT = Math.pow(clampedU, 0.64);
+        const daughterPosT = Math.pow(clampedU, 0.58);
+        const daughterRadT = Math.pow(clampedU, 0.52);
+        const dimT = remapClamp(clampedU, 0.0, 0.40);
+        const isCleaved = clampedU >= CLEAVAGE_U_THRESHOLD;
+        const fuseK = lerp(2.5, 7.5, remapClamp(clampedU, 0.02, CLEAVAGE_U_THRESHOLD));
+        const daughterGap = isCleaved
+          ? lerp(0.8, LAYOUTS.mitosisSettled.gap, remapClamp(clampedU, CLEAVAGE_U_THRESHOLD, 0.92))
+          : 0;
+        const cleavageCornerScale = isCleaved
+          ? lerp(0.58, 1.0, remapClamp(clampedU, CLEAVAGE_U_THRESHOLD, 0.82))
+          : 0.72;
+        const daughterLabelOp = remapClamp(clampedU, 0.65, 0.95);
+        const parentLabelOp = 1 - remapClamp(clampedU, 0.08, 0.22);
+        const effDrift = driftScale * (1 - 0.65 * Math.sin(clampedU * Math.PI));
+
+        const cells = LAYOUTS.mitosisSettled.cells.map((mc) => {
+          const dx = Math.sin(tSec * mc.freqX + mc.phaseX) * 1.3 * effDrift;
+          const dy = Math.cos(tSec * mc.freqY + mc.phaseY) * 1.3 * effDrift;
+          if (mc.groupId === 0) {
+            const rc = rootById.get(mc.id) || mc;
+            const x = lerp(rc.x, mc.x, posT) + dx;
+            const y = lerp(rc.y, mc.y, posT) + dy;
+            return {
+              ...mc,
+              x, y,
+              r: lerp(rc.r, mc.r, posT),
+              cornerK: lerp(rc.cornerK, mc.cornerK, posT),
+              bevelW: lerp(rc.bevelW, mc.bevelW, posT),
+              litFactor: 1 - dimT,
+              liquidCutY: -1000,
+              isBudget: false,
+              labelX: lerp(lerp(rc.labelX, mc.labelX, posT), x, 0.25 * Math.sin(clampedU * Math.PI)) + dx,
+              labelY: lerp(lerp(rc.labelY, mc.labelY, posT), y, 0.25 * Math.sin(clampedU * Math.PI)) + dy,
+              labelOpacity: 1,
+              textDarkToLight: dimT,
+            };
+          }
+          return {
+            ...mc,
+            x: lerp(eoRoot.x, mc.x, daughterPosT) + dx,
+            y: lerp(eoRoot.y, mc.y, daughterPosT) + dy,
+            r: lerp(eoRoot.r * 0.86, mc.r, daughterRadT),
+            cornerK: lerp(eoRoot.cornerK * 0.85, mc.cornerK, daughterRadT) * cleavageCornerScale,
+            bevelW: lerp(eoRoot.bevelW, mc.bevelW, daughterRadT),
+            litFactor: 1,
+            liquidCutY: -1000,
+            isBudget: false,
+            labelX: lerp(eoRoot.labelX, mc.labelX, daughterPosT) + dx,
+            labelY: lerp(eoRoot.labelY, mc.labelY, daughterPosT) + dy,
+            labelOpacity: daughterLabelOp,
+            textDarkToLight: 0,
+          };
+        });
+
+        return {
+          mode: clampedU > 0.5 ? 'mitosis' : 'spent',
+          u: clampedU,
+          isCleaved,
+          cells,
+          gap: lerp(LAYOUTS.rootSpent.gap, LAYOUTS.mitosisSettled.gap, posT),
+          daughterGap,
+          fuseK,
+          membraneOffset: lerp(LAYOUTS.rootSpent.membraneOffset, LAYOUTS.mitosisSettled.membraneOffset, posT),
+          membraneRimW: lerp(LAYOUTS.rootSpent.membraneRimW, LAYOUTS.mitosisSettled.membraneRimW, posT),
+          membraneSmoothK: lerp(LAYOUTS.rootSpent.membraneSmoothK, LAYOUTS.mitosisSettled.membraneSmoothK, posT),
+          bgRgb: [10 / 255, 10 / 255, 8 / 255],
+          parentGhostLabel: parentLabelOp > 0.01 ? {
+            text: eoRoot.label, subtext: eoRoot.secondaryText,
+            x: eoRoot.labelX, y: eoRoot.labelY, r: eoRoot.r, opacity: parentLabelOp,
+          } : null,
+          touchDot,
+        };
+      }
+
+      function drawCellLabels(canvas, frame, logicalW, logicalH, dpr) {
+        const pw = Math.max(1, Math.round(logicalW * dpr));
+        const ph = Math.max(1, Math.round(logicalH * dpr));
+        if (canvas.width !== pw || canvas.height !== ph) { canvas.width = pw; canvas.height = ph; }
+        const ctx = canvas.getContext('2d');
+        ctx.save();
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+        ctx.clearRect(0, 0, logicalW, logicalH);
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        const snap = (v) => Math.round(v * dpr) / dpr;
+        const isYearly = frame.mode === 'yearly';
+        const family = "'Inter', -apple-system, BlinkMacSystemFont, 'SF Pro Text', sans-serif";
+
+        const drawPair = (title, sub, x, y, r, darkToLight, opacity) => {
+          if (opacity <= 0.01) return;
+          const maxW = Math.max(24, r * (isYearly ? 1.56 : 1.48));
+          let tSize = clamp(r * (isYearly ? 0.27 : 0.24), isYearly ? 13.5 : 8.5, isYearly ? 21 : 18);
+          let sSize = tSize * (isYearly ? 0.84 : 0.86);
+
+          ctx.font = `500 ${tSize.toFixed(2)}px ${family}`;
+          const mT = ctx.measureText(title).width;
+          if (mT > maxW) { const k = maxW / mT; tSize = Math.max(7.5, tSize * k); sSize = Math.max(6.8, sSize * k); }
+
+          ctx.font = `400 ${sSize.toFixed(2)}px ${family}`;
+          const mS = ctx.measureText(sub).width;
+          if (mS > maxW) { sSize = Math.max(6.5, sSize * (maxW / mS)); }
+
+          const px = snap(x);
+          ctx.font = `500 ${tSize.toFixed(2)}px ${family}`;
+          ctx.fillStyle = lerpRgbStr(RGB_BRIGHT_PRI, RGB_DARK_PRI, darkToLight, opacity);
+          ctx.fillText(title, px, snap(y - tSize * 0.58));
+
+          ctx.font = `400 ${sSize.toFixed(2)}px ${family}`;
+          ctx.fillStyle = lerpRgbStr(RGB_BRIGHT_SEC, RGB_DARK_SEC, darkToLight, opacity);
+          ctx.fillText(sub, px, snap(y + tSize * 0.62));
+        };
+
+        for (const c of frame.cells) {
+          if (c.labelOpacity > 0.01) drawPair(c.label, c.secondaryText, c.labelX, c.labelY, c.r, c.textDarkToLight, c.labelOpacity);
+        }
+        if (frame.parentGhostLabel) {
+          const pg = frame.parentGhostLabel;
+          drawPair(pg.text, pg.subtext, pg.x, pg.y, pg.r, 0, pg.opacity);
+        }
+        ctx.restore();
+      }
+
+      /* =====================================================================
+       * 7. Quantitative Area & Liquid Report Calculators
+       * ===================================================================== */
+      function computeAreaReport(mode, groupLabel, cells) {
+        const n = cells.length;
+        const vals = cells.map((c) => c.value);
+        const areas = cells.map((c) => c.measuredArea);
+        const dens = cells.map((c) => c.measuredArea / Math.max(c.value, 1e-6));
+        const meanV = vals.reduce((a, b) => a + b, 0) / n;
+        const meanA = areas.reduce((a, b) => a + b, 0) / n;
+        const meanD = dens.reduce((a, b) => a + b, 0) / n;
+        let sxy = 0, sxx = 0, syy = 0;
+        for (let i = 0; i < n; i++) {
+          const dv = vals[i] - meanV, da = areas[i] - meanA;
+          sxy += dv * da; sxx += dv * dv; syy += da * da;
+        }
+        const rSquared = sxx > 1e-9 && syy > 1e-9 ? (sxy * sxy) / (sxx * syy) : 1;
+        const variance = dens.reduce((a, d) => a + (d - meanD) * (d - meanD), 0) / n;
+        const cvPct = meanD > 1e-9 ? (Math.sqrt(variance) / meanD) * 100 : 0;
+        let maxRel = 0;
+        const detailed = cells.map((c, i) => {
+          const relErr = Math.abs((c.measuredArea - c.targetArea) / Math.max(c.targetArea, 1)) * 100;
+          if (relErr > maxRel) maxRel = relErr;
+          return {
+            id: c.id, label: c.label, value: c.value,
+            targetArea: Number(c.targetArea.toFixed(2)),
+            measuredArea: Number(c.measuredArea.toFixed(2)),
+            areaPerDollar: Number(dens[i].toFixed(4)),
+            relativeErrorPct: Number(relErr.toFixed(4)),
+            equivalentRadius: Number(Math.sqrt(c.measuredArea / Math.PI).toFixed(2)),
+            centerX: Number(c.x.toFixed(2)), centerY: Number(c.y.toFixed(2)),
+          };
+        });
+        return {
+          mode, group: groupLabel, cellCount: n,
+          rSquared: Number(rSquared.toFixed(6)),
+          cvPct: Number(cvPct.toFixed(4)),
+          maxRelativeErrorPct: Number(maxRel.toFixed(4)),
+          meanDensity: Number(meanD.toFixed(4)),
+          cells: detailed,
+        };
+      }
+
+      function computeLiquidReport() {
+        let totalBudget = 0, totalSpent = 0, maxErrPp = 0;
+        const cells = LAYOUTS.budget.cells.map((c) => {
+          totalBudget += c.budgetAmount;
+          totalSpent += c.spentAmount;
+          const remaining = c.budgetAmount - c.spentAmount;
+          const expected = clamp(remaining / c.budgetAmount, 0, 1);
+          const errPp = Math.abs(c.measuredLiquidFraction - expected) * 100;
+          if (errPp > maxErrPp) maxErrPp = errPp;
+          return {
+            id: c.id, label: c.label, budget: c.budgetAmount, spent: c.spentAmount, remaining,
+            expectedFraction: Number(expected.toFixed(5)),
+            measuredAreaFraction: Number(c.measuredLiquidFraction.toFixed(5)),
+            naiveHeightFraction: Number(c.naiveHeightFraction.toFixed(5)),
+            areaErrorPp: Number(errPp.toFixed(4)),
+            cutY: Number(c.liquidCutY.toFixed(2)),
+          };
+        });
+        return {
+          totalBudget, totalSpent, totalRemaining: totalBudget - totalSpent,
+          maxAreaErrorPp: Number(maxErrPp.toFixed(4)), cells,
+        };
+      }
+
+      /* =====================================================================
+       * 8. DOM Wiring, Accessibility, Spatial Arrow-Key Nav & Query Params
+       * ===================================================================== */
+      const qs = new URLSearchParams(window.location.search);
+      const isClean = qs.get('clean') === '1';
+      const forceCanvas2D = qs.get('renderer') === 'canvas2d';
+      const urlReduced = qs.get('reduced-motion') === '1';
+      const mqReduced = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)');
+
+      if (isClean) document.body.classList.add('is-clean');
+
+      const state = {
+        mode: ['spent', 'mitosis', 'budget', 'yearly'].includes(qs.get('mode')) ? qs.get('mode') : 'spent',
+        u: 0,
+        transitionDir: 0,
+        transitionStartMs: 0,
+        transitionStartP: 0,
+        demoAutoPlay: qs.get('demo') === '1',
+        pinnedDemoTimeSec: qs.has('t') && !Number.isNaN(Number(qs.get('t'))) ? Number(qs.get('t')) : null,
+        pinnedMitosisU: qs.has('u') && !Number.isNaN(Number(qs.get('u'))) ? clamp(Number(qs.get('u')), 0, 1) : null,
+        demoTimeSec: qs.has('t') && !Number.isNaN(Number(qs.get('t'))) ? Number(qs.get('t')) : 0,
+        paused: false,
+        reducedMotion: urlReduced || Boolean(mqReduced && mqReduced.matches),
+        interactiveTouch: { active: false, startMs: 0, x: 0, y: 0, radius: 23, isDarkDot: true, onBack: false },
+        lastFrame: null,
+        frameTimesMs: [],
+        focusedCellId: 'eating-out',
+      };
+
+      if (state.mode === 'mitosis' && state.pinnedMitosisU === null && state.pinnedDemoTimeSec === null) {
+        state.u = 1;
+      }
+      if (state.pinnedMitosisU !== null) {
+        state.u = state.pinnedMitosisU;
+        if (state.mode === 'spent' || state.mode === 'mitosis') {
+          state.mode = state.u >= 0.5 ? 'mitosis' : 'spent';
+        }
+      }
+      if (state.pinnedDemoTimeSec !== null) {
+        const s = evaluateDemoTimeline(state.pinnedDemoTimeSec);
+        state.u = s.u;
+        state.mode = s.u >= 0.5 ? 'mitosis' : 'spent';
+      }
+
+      const el = {
+        announcer: document.getElementById('sr-announcer'),
+        phoneGl: document.getElementById('phone-gl'),
+        phoneLabels: document.getElementById('phone-labels'),
+        phoneShell: document.getElementById('phone-canvas-shell'),
+        phoneA11y: document.getElementById('phone-a11y'),
+        phoneTableBody: document.querySelector('#phone-data-table tbody'),
+        phoneCap: document.getElementById('phone-fig-cap'),
+        yearlyGl: document.getElementById('yearly-gl'),
+        yearlyLabels: document.getElementById('yearly-labels'),
+        yearlyShell: document.getElementById('yearly-canvas-shell'),
+        yearlyA11y: document.getElementById('yearly-a11y'),
+        yearlyTableBody: document.querySelector('#yearly-data-table tbody'),
+        btnBack: document.getElementById('btn-back'),
+        backRipple: document.getElementById('back-ripple'),
+        navMonth: document.getElementById('nav-month'),
+        segCtrl: document.getElementById('segmented-ctrl'),
+        segSpent: document.getElementById('seg-spent'),
+        segBudget: document.getElementById('seg-budget'),
+        copyRoot: document.getElementById('copy-root'),
+        copyMitosis: document.getElementById('copy-mitosis'),
+        copyBudget: document.getElementById('copy-budget'),
+        cardEatingOut: document.getElementById('card-eating-out'),
+        sliderU: document.getElementById('mitosis-slider'),
+        uReadout: document.getElementById('u-readout'),
+        metricR2: document.getElementById('metric-r2'),
+        metricCv: document.getElementById('metric-cv'),
+        metricLiq: document.getElementById('metric-liq'),
+        metricBackend: document.getElementById('metric-backend'),
+        btnDemoLoop: document.getElementById('btn-demo-loop'),
+        btnPause: document.getElementById('btn-pause-motion'),
+        btnReduced: document.getElementById('btn-reduced-motion'),
+        modeBtns: Array.from(document.querySelectorAll('[data-mode-btn]')),
+      };
+
+      const phoneRenderer = createRenderer(el.phoneGl, forceCanvas2D);
+      const yearlyRenderer = createRenderer(el.yearlyGl, forceCanvas2D);
+      el.metricBackend.textContent = phoneRenderer.type === 'webgl2' ? 'WebGL2 SDF' : 'Canvas2D SDF';
+
+      el.phoneGl.addEventListener('webglcontextlost', (e) => e.preventDefault());
+      el.yearlyGl.addEventListener('webglcontextlost', (e) => e.preventDefault());
+
+      function announce(msg) {
+        el.announcer.textContent = '';
+        window.setTimeout(() => { el.announcer.textContent = msg; }, 20);
+      }
+
+      function findSpatialCandidate(current, candidates, dir) {
+        const cur = current.getBoundingClientRect();
+        const curCx = cur.left + cur.width * 0.5;
+        const curCy = cur.top + cur.height * 0.5;
+        const tol = 2;
+        let bestAligned = null, bestAlignedScore = Infinity;
+        let bestFallback = null, bestFallbackScore = Infinity;
+
+        for (const cand of candidates) {
+          if (cand === current) continue;
+          const r = cand.getBoundingClientRect();
+          if (r.width <= 0 || r.height <= 0) continue;
+          const cx = r.left + r.width * 0.5, cy = r.top + r.height * 0.5;
+          let inDir = false, gap = 0, overlap = false, perp = 0;
+          if (dir === 'ArrowRight') {
+            inDir = r.left >= cur.right - tol || cx > curCx + 8;
+            gap = Math.max(0, r.left - cur.right) + Math.max(0, cx - curCx) * 0.25;
+            overlap = r.bottom >= cur.top && r.top <= cur.bottom;
+            perp = Math.abs(cy - curCy);
+          } else if (dir === 'ArrowLeft') {
+            inDir = r.right <= cur.left + tol || cx < curCx - 8;
+            gap = Math.max(0, cur.left - r.right) + Math.max(0, curCx - cx) * 0.25;
+            overlap = r.bottom >= cur.top && r.top <= cur.bottom;
+            perp = Math.abs(cy - curCy);
+          } else if (dir === 'ArrowDown') {
+            inDir = r.top >= cur.bottom - tol || cy > curCy + 8;
+            gap = Math.max(0, r.top - cur.bottom) + Math.max(0, cy - curCy) * 0.25;
+            overlap = r.right >= cur.left && r.left <= cur.right;
+            perp = Math.abs(cx - curCx);
+          } else {
+            inDir = r.bottom <= cur.top + tol || cy < curCy - 8;
+            gap = Math.max(0, cur.top - r.bottom) + Math.max(0, curCy - cy) * 0.25;
+            overlap = r.right >= cur.left && r.left <= cur.right;
+            perp = Math.abs(cx - curCx);
+          }
+          if (!inDir) continue;
+          if (overlap) {
+            const sc = gap + perp * 0.08;
+            if (sc < bestAlignedScore) { bestAlignedScore = sc; bestAligned = cand; }
+          } else {
+            const sc = gap + 2.2 * perp;
+            if (sc < bestFallbackScore) { bestFallbackScore = sc; bestFallback = cand; }
+          }
+        }
+        return bestAligned || bestFallback;
+      }
+
+      function attachSpatialKeys(container) {
+        container.addEventListener('keydown', (e) => {
+          if (e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+          if ((e.key === 'Escape' || e.key === 'Backspace') && state.mode === 'mitosis') {
+            e.preventDefault();
+            triggerBackFusion();
+            return;
+          }
+          if (!['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight'].includes(e.key)) return;
+          const btns = Array.from(container.querySelectorAll('button.cell-hit'));
+          if (!btns.includes(e.target)) return;
+          const next = findSpatialCandidate(e.target, btns, e.key);
+          if (!next) return; // preserve native scroll!
+          e.preventDefault();
+          for (const b of btns) b.tabIndex = -1;
+          next.tabIndex = 0;
+          state.focusedCellId = next.dataset.cellId;
+          next.focus();
+          next.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+        });
+      }
+      attachSpatialKeys(el.phoneA11y);
+      attachSpatialKeys(el.yearlyA11y);
+
+      function rebuildA11yOverlay() {
+        const isY = state.mode === 'yearly';
+        const layer = isY ? el.yearlyA11y : el.phoneA11y;
+        const tbody = isY ? el.yearlyTableBody : el.phoneTableBody;
+        const cells = isY
+          ? LAYOUTS.yearly.cells
+          : state.mode === 'budget'
+            ? LAYOUTS.budget.cells
+            : state.mode === 'mitosis'
+              ? LAYOUTS.mitosisSettled.cells
+              : LAYOUTS.rootSpent.cells;
+
+        if (!cells.some((c) => c.id === state.focusedCellId)) {
+          state.focusedCellId = cells[0].id;
+        }
+
+        layer.innerHTML = '';
+        tbody.innerHTML = '';
+
+        for (const cell of cells) {
+          const boxW = Math.max(24, Math.min(cell.maxX - cell.minX, cell.r * 1.3));
+          const boxH = Math.max(24, Math.min(cell.maxY - cell.minY, cell.r * 1.3));
+          const btn = document.createElement('button');
+          btn.type = 'button';
+          btn.className = 'cell-hit';
+          btn.dataset.cellId = cell.id;
+          const interactive = (state.mode === 'spent' && cell.drillable) || (state.mode === 'mitosis' && cell.groupId === 0);
+          btn.dataset.interactive = interactive ? 'true' : 'false';
+          btn.tabIndex = cell.id === state.focusedCellId ? 0 : -1;
+          btn.style.left = `${(cell.labelX - boxW * 0.5).toFixed(1)}px`;
+          btn.style.top = `${(cell.labelY - boxH * 0.5).toFixed(1)}px`;
+          btn.style.width = `${boxW.toFixed(1)}px`;
+          btn.style.height = `${boxH.toFixed(1)}px`;
+          btn.style.zIndex = cell.drillable ? '2' : '1';
+
+          if (state.mode === 'budget') {
+            btn.setAttribute('aria-label', `${cell.label}, ${cell.secondaryText}, ${fmtDollar(cell.spentAmount)} of ${fmtDollar(cell.budgetAmount)} budget`);
+          } else if (state.mode === 'yearly') {
+            btn.setAttribute('aria-label', `${cell.label} 2026, ${fmtDollar(cell.value)}`);
+          } else if (state.mode === 'mitosis' && cell.groupId === 1) {
+            btn.setAttribute('aria-label', `${cell.label}, ${fmtDollar(cell.value)} of $438 eating out`);
+          } else if (state.mode === 'mitosis' && cell.groupId === 0) {
+            btn.setAttribute('aria-label', `${cell.label}, ${fmtDollar(cell.value)}. Activate to return to November overview.`);
+          } else if (cell.drillable) {
+            btn.setAttribute('aria-label', `${cell.label}, ${fmtDollar(cell.value)} of $4,112 spent. Activate to inspect 5 places.`);
+          } else {
+            btn.setAttribute('aria-label', `${cell.label}, ${fmtDollar(cell.value)} of $4,112 spent`);
+          }
+
+          btn.addEventListener('click', () => handleCellActivate(cell));
+          btn.addEventListener('focus', () => { state.focusedCellId = cell.id; });
+          layer.appendChild(btn);
+
+          const tr = document.createElement('tr');
+          const th = document.createElement('th');
+          th.scope = 'row';
+          th.textContent = cell.label;
+          const td = document.createElement('td');
+          td.textContent = cell.secondaryText;
+          tr.appendChild(th); tr.appendChild(td);
+          tbody.appendChild(tr);
+        }
+      }
+
+      function handleCellActivate(cell) {
+        if (state.mode === 'spent' && cell.drillable) {
+          triggerDrillDown();
+        } else if (state.mode === 'mitosis' && cell.groupId === 0) {
+          triggerBackFusion();
+        } else if (state.mode === 'budget') {
+          announce(`${cell.label}: ${cell.secondaryText}.`);
+        } else if (state.mode === 'yearly') {
+          announce(`${cell.label} 2026: ${fmtDollar(cell.value)} spent.`);
+        } else {
+          announce(`${cell.label}: ${fmtDollar(cell.value)}.`);
+        }
+      }
+
+      // Exact organic SDF hit-testing on canvas clicks outside inscribed button box
+      el.phoneShell.addEventListener('click', (e) => {
+        if (e.target.closest('button.cell-hit')) return;
+        const rect = el.phoneShell.getBoundingClientRect();
+        const px = e.clientX - rect.left;
+        const py = e.clientY - rect.top;
+        const f = state.lastFrame;
+        if (!f || f.cells.length === 0) return;
+        const n = f.cells.length;
+        const xs = new Float64Array(n), ys = new Float64Array(n), rs = new Float64Array(n), ks = new Float64Array(n);
+        for (let i = 0; i < n; i++) {
+          xs[i] = f.cells[i].x; ys[i] = f.cells[i].y; rs[i] = f.cells[i].r; ks[i] = f.cells[i].cornerK;
+        }
+        let hitIdx = -1, bestD = 0;
+        for (let i = 0; i < n; i++) {
+          const d = evalSingleCellSdf(i, px, py, xs, ys, rs, ks, f.gap * 0.5);
+          if (d < bestD) { bestD = d; hitIdx = i; }
+        }
+        if (hitIdx >= 0) {
+          const id = f.cells[hitIdx].id;
+          const pool = state.mode === 'budget' ? LAYOUTS.budget.cells : state.mode === 'mitosis' ? LAYOUTS.mitosisSettled.cells : LAYOUTS.rootSpent.cells;
+          const found = pool.find((c) => c.id === id);
+          if (found) handleCellActivate(found);
+        }
+      });
+
+      function syncDiscreteChrome() {
+        document.body.classList.toggle('mode-yearly', state.mode === 'yearly');
+        for (const b of el.modeBtns) {
+          b.setAttribute('aria-pressed', b.dataset.modeBtn === state.mode ? 'true' : 'false');
+        }
+        el.segSpent.setAttribute('aria-pressed', state.mode === 'spent' ? 'true' : 'false');
+        el.segBudget.setAttribute('aria-pressed', state.mode === 'budget' ? 'true' : 'false');
+        el.btnReduced.setAttribute('aria-pressed', state.reducedMotion ? 'true' : 'false');
+        el.btnPause.textContent = state.paused ? 'Play motion' : 'Pause motion';
+        el.btnDemoLoop.textContent = state.demoAutoPlay ? 'Stop Demo' : 'Play 10s Demo';
+
+        const isBudget = state.mode === 'budget';
+        el.copyBudget.style.display = isBudget ? 'flex' : 'none';
+        el.copyBudget.setAttribute('aria-hidden', isBudget ? 'false' : 'true');
+        el.copyRoot.style.display = isBudget ? 'none' : 'flex';
+        el.copyMitosis.style.display = isBudget ? 'none' : 'flex';
+
+        if (state.mode === 'budget') {
+          el.phoneCap.textContent = 'November budget vessel chart showing 7 categories totaling $4,540 with $428 left.';
+        } else if (state.mode === 'mitosis') {
+          el.phoneCap.textContent = 'Eating out breakdown showing 5 restaurant cells totaling $438 with 6 dimmed siblings.';
+        } else {
+          el.phoneCap.textContent = 'November spending cell chart showing 7 area-proportional category cells totaling $4,112.';
+        }
+
+        // Update telemetry pills
+        const areaRep = getAreaMetrics('active');
+        const liqRep = computeLiquidReport();
+        el.metricR2.textContent = `R² ${areaRep.rSquared.toFixed(4)}`;
+        el.metricCv.textContent = `CV ${areaRep.cvPct.toFixed(2)}%`;
+        el.metricLiq.textContent = `Liq err ${liqRep.maxAreaErrorPp.toFixed(2)}pp`;
+
+        rebuildA11yOverlay();
+      }
+
+      function syncDomChoreography(u, backDotAlpha, backDotScale) {
+        const isSpentFlow = state.mode === 'spent' || state.mode === 'mitosis';
+        const effU = isSpentFlow ? clamp(u, 0, 1) : 0;
+
+        el.navMonth.style.transform = `translate3d(${(24.4 * effU).toFixed(2)}px, 0, 0)`;
+        const backOp = isSpentFlow ? remapClamp(effU, 0.2, 0.95) : 0;
+        el.btnBack.style.opacity = backOp.toFixed(3);
+        el.btnBack.style.pointerEvents = backOp > 0.2 ? 'auto' : 'none';
+        el.btnBack.tabIndex = backOp > 0.2 ? 0 : -1;
+
+        el.backRipple.style.opacity = backDotAlpha.toFixed(3);
+        el.backRipple.style.transform = `scale(${backDotScale.toFixed(3)})`;
+
+        const segOp = isSpentFlow ? 1 - effU : 1;
+        el.segCtrl.style.opacity = segOp.toFixed(3);
+        el.segCtrl.style.pointerEvents = segOp > 0.25 ? 'auto' : 'none';
+
+        if (isSpentFlow) {
+          const rootOp = 1 - remapClamp(effU, 0.08, 0.42);
+          const mitOp = remapClamp(effU, 0.58, 0.9);
+          el.copyRoot.style.opacity = rootOp.toFixed(3);
+          el.copyRoot.style.pointerEvents = rootOp > 0.2 ? 'auto' : 'none';
+          el.copyRoot.setAttribute('aria-hidden', rootOp < 0.2 ? 'true' : 'false');
+          el.cardEatingOut.tabIndex = rootOp > 0.2 ? 0 : -1;
+
+          el.copyMitosis.style.opacity = mitOp.toFixed(3);
+          el.copyMitosis.style.pointerEvents = mitOp > 0.2 ? 'auto' : 'none';
+          el.copyMitosis.setAttribute('aria-hidden', mitOp < 0.2 ? 'true' : 'false');
+        }
+
+        if (!isClean) {
+          el.sliderU.value = effU.toFixed(3);
+          el.uReadout.textContent = effU.toFixed(3);
+        }
+      }
+
+      function triggerDrillDown() {
+        state.pinnedDemoTimeSec = null;
+        state.pinnedMitosisU = null;
+        state.demoAutoPlay = false;
+        const eo = LAYOUTS.rootSpent.cells.find((c) => c.id === 'eating-out');
+        state.interactiveTouch = {
+          active: true, startMs: performance.now(), x: eo.x, y: eo.y, radius: 23, isDarkDot: true, onBack: false,
+        };
+        if (state.reducedMotion) {
+          state.u = 1;
+          state.transitionDir = 0;
+        } else {
+          state.transitionDir = 1;
+          state.transitionStartMs = performance.now();
+          state.transitionStartP = inverseSmoothstep01(state.u);
+        }
+        state.mode = 'mitosis';
+        state.focusedCellId = 'zuni-cafe';
+        syncDiscreteChrome();
+        announce('Drilled into Eating out: $438 across 5 places and 15 visits.');
+      }
+
+      function triggerBackFusion() {
+        state.pinnedDemoTimeSec = null;
+        state.pinnedMitosisU = null;
+        state.demoAutoPlay = false;
+        state.interactiveTouch = {
+          active: true, startMs: performance.now(), x: 0, y: 0, radius: 18, isDarkDot: false, onBack: true,
+        };
+        if (state.reducedMotion) {
+          state.u = 0;
+          state.transitionDir = 0;
+        } else {
+          state.transitionDir = -1;
+          state.transitionStartMs = performance.now();
+          state.transitionStartP = inverseSmoothstep01(1 - state.u);
+        }
+        state.mode = 'spent';
+        state.focusedCellId = 'eating-out';
+        syncDiscreteChrome();
+        announce('Returned to November spending overview: $4,112 across 7 categories.');
+      }
+
+      function setMode(nextMode) {
+        if (!['spent', 'mitosis', 'budget', 'yearly'].includes(nextMode)) return;
+        state.mode = nextMode;
+        state.pinnedDemoTimeSec = null;
+        state.pinnedMitosisU = null;
+        state.demoAutoPlay = false;
+        state.transitionDir = 0;
+        state.u = nextMode === 'mitosis' ? 1 : 0;
+        syncDiscreteChrome();
+        renderOnce(performance.now(), state.demoTimeSec);
+      }
+
+      // Wire UI Buttons
+      el.btnBack.addEventListener('click', () => triggerBackFusion());
+      el.cardEatingOut.addEventListener('click', () => triggerDrillDown());
+      el.segSpent.addEventListener('click', () => { setMode('spent'); announce('Switched to Spent view.'); });
+      el.segBudget.addEventListener('click', () => { setMode('budget'); announce('Switched to Budget liquid view.'); });
+
+      for (const b of el.modeBtns) {
+        b.addEventListener('click', () => {
+          const m = b.dataset.modeBtn;
+          if (m === 'mitosis' && state.mode === 'spent') {
+            triggerDrillDown();
+          } else if (m === 'spent' && state.mode === 'mitosis') {
+            triggerBackFusion();
+          } else {
+            setMode(m);
+            announce(`Switched to ${m} mode.`);
+          }
+        });
+      }
+
+      el.btnDemoLoop.addEventListener('click', () => {
+        state.pinnedDemoTimeSec = null;
+        state.pinnedMitosisU = null;
+        state.demoAutoPlay = !state.demoAutoPlay;
+        if (state.demoAutoPlay) {
+          state.mode = 'spent';
+          state.demoTimeSec = 0;
+          state.paused = false;
+        }
+        syncDiscreteChrome();
+        announce(state.demoAutoPlay ? 'Started 10 second choreography demo.' : 'Stopped choreography demo.');
+      });
+
+      el.btnPause.addEventListener('click', () => {
+        state.paused = !state.paused;
+        syncDiscreteChrome();
+        announce(state.paused ? 'Motion paused.' : 'Motion resumed.');
+      });
+
+      el.btnReduced.addEventListener('click', () => {
+        state.reducedMotion = !state.reducedMotion;
+        syncDiscreteChrome();
+        renderOnce(performance.now(), state.demoTimeSec);
+        announce(state.reducedMotion ? 'Reduced motion enabled.' : 'Reduced motion disabled.');
+      });
+
+      el.sliderU.addEventListener('input', (e) => {
+        const val = clamp(Number(e.target.value), 0, 1);
+        state.pinnedDemoTimeSec = null;
+        state.demoAutoPlay = false;
+        state.transitionDir = 0;
+        state.pinnedMitosisU = val;
+        state.u = val;
+        const targetMode = val >= 0.5 ? 'mitosis' : 'spent';
+        if (state.mode !== targetMode) {
+          state.mode = targetMode;
+          syncDiscreteChrome();
+        }
+        renderOnce(performance.now(), state.demoTimeSec);
+      });
+
+      /* =====================================================================
+       * 9. Single 60fps Animation Loop
+       * ===================================================================== */
+      let elapsedSec = 0;
+
+      function renderOnce(nowMs, driftT) {
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+        let curU = state.u;
+        let backDotAlpha = 0, backDotScale = 1;
+        const touchDot = { active: false, x: 0, y: 0, radius: 23, alpha: 0, isDarkDot: true };
+        const isSpentFlow = state.mode === 'spent' || state.mode === 'mitosis';
+
+        if (state.pinnedMitosisU !== null && isSpentFlow) {
+          curU = clamp(state.pinnedMitosisU, 0, 1);
+        } else if ((state.pinnedDemoTimeSec !== null || state.demoAutoPlay) && isSpentFlow) {
+          const sample = evaluateDemoTimeline(state.demoTimeSec);
+          curU = sample.u;
+          if (sample.tapEatingOutIntensity > 0.005) {
+            const eo = LAYOUTS.rootSpent.cells.find((c) => c.id === 'eating-out');
+            touchDot.active = true;
+            touchDot.x = eo.x; touchDot.y = eo.y;
+            touchDot.radius = 23 * sample.tapEatingOutScale;
+            touchDot.alpha = 0.28 * sample.tapEatingOutIntensity;
+            touchDot.isDarkDot = true;
+          }
+          if (sample.tapBackIntensity > 0.005) {
+            backDotAlpha = sample.tapBackIntensity;
+            backDotScale = sample.tapBackScale;
+          }
+        } else if (state.transitionDir !== 0 && isSpentFlow) {
+          const dtSec = Math.max(0, (nowMs - state.transitionStartMs) / 1000);
+          const p = clamp(state.transitionStartP + dtSec / MITOSIS_DURATION_SEC, 0, 1);
+          if (state.transitionDir === 1) {
+            curU = smoothstep01(p);
+            if (p >= 1) { curU = 1; state.transitionDir = 0; }
+          } else {
+            curU = 1 - smoothstep01(p);
+            if (p >= 1) { curU = 0; state.transitionDir = 0; }
+          }
+        }
+
+        if (state.interactiveTouch.active) {
+          const age = (nowMs - state.interactiveTouch.startMs) / 1000;
+          if (age > 0.46) {
+            state.interactiveTouch.active = false;
+          } else {
+            const peak = 0.16;
+            const p = age <= peak ? age / peak : (0.46 - age) / (0.46 - peak);
+            const env = smoothstep01(p);
+            const sc = 1 - 0.14 * env;
+            if (state.interactiveTouch.onBack) {
+              backDotAlpha = Math.max(backDotAlpha, env);
+              backDotScale = sc;
+            } else {
+              touchDot.active = true;
+              touchDot.x = state.interactiveTouch.x; touchDot.y = state.interactiveTouch.y;
+              touchDot.radius = state.interactiveTouch.radius * sc;
+              touchDot.alpha = 0.28 * env;
+              touchDot.isDarkDot = state.interactiveTouch.isDarkDot;
+            }
+          }
+        }
+
+        state.u = curU;
+        const tForDrift = state.pinnedDemoTimeSec !== null ? state.pinnedDemoTimeSec : state.demoAutoPlay ? state.demoTimeSec : driftT;
+        const frame = buildFrameSnapshot(state.mode, curU, tForDrift, state.reducedMotion || state.paused, touchDot);
+        state.lastFrame = frame;
+
+        const drawStart = performance.now();
+        if (state.mode === 'yearly') {
+          yearlyRenderer.render(frame, YEARLY_W, YEARLY_H, dpr);
+          drawCellLabels(el.yearlyLabels, frame, YEARLY_W, YEARLY_H, dpr);
+        } else {
+          phoneRenderer.render(frame, PHONE_W, PHONE_H, dpr);
+          drawCellLabels(el.phoneLabels, frame, PHONE_W, PHONE_H, dpr);
+          syncDomChoreography(curU, backDotAlpha, backDotScale);
+        }
+        const drawMs = performance.now() - drawStart;
+        state.frameTimesMs.push(drawMs);
+        if (state.frameTimesMs.length > 180) state.frameTimesMs.shift();
+      }
+
+      /* =====================================================================
+       * 10. Window Debug & Automated Verification API
+       * ===================================================================== */
+      function getAreaMetrics(group = 'active') {
+        if (state.mode === 'yearly') return computeAreaReport('yearly', 'yearly-11-months', LAYOUTS.yearly.cells);
+        if (state.mode === 'budget') return computeAreaReport('budget', 'budget-7-vessels', LAYOUTS.budget.cells);
+        if (state.mode === 'mitosis' || state.u >= 0.5) {
+          const subset = group === 'all'
+            ? LAYOUTS.mitosisSettled.cells
+            : LAYOUTS.mitosisSettled.cells.filter((c) => c.groupId === 1);
+          return computeAreaReport('mitosis', group === 'all' ? 'mitosis-all-11' : 'mitosis-5-daughters', subset);
+        }
+        return computeAreaReport('spent', 'root-7-categories', LAYOUTS.rootSpent.cells);
+      }
+
+      window.__CELL_CHARTS_DEBUG__ = {
+        getState: () => {
+          const f = state.lastFrame;
+          const dpr = Math.min(window.devicePixelRatio || 1, 2.0);
+          return {
+            mode: state.mode,
+            u: Number(state.u.toFixed(6)),
+            isCleaved: f ? f.isCleaved : true,
+            isDrilledDown: state.u >= 0.5 && (state.mode === 'spent' || state.mode === 'mitosis'),
+            demoTimeSec: Number(state.demoTimeSec.toFixed(4)),
+            paused: state.paused,
+            reducedMotion: state.reducedMotion,
+            renderer: phoneRenderer.type,
+            dpr,
+            width: state.mode === 'yearly' ? YEARLY_W : PHONE_W,
+            height: state.mode === 'yearly' ? YEARLY_H : PHONE_H,
+            activeCellCount: f ? f.cells.length : 0,
+            reactRenderCount: 0,
+          };
+        },
+        getAreaMetrics,
+        getLiquidMetrics: () => computeLiquidReport(),
+        setMode,
+        setMitosisU: (nextU) => {
+          const clamped = clamp(Number(nextU), 0, 1);
+          state.pinnedDemoTimeSec = null;
+          state.demoAutoPlay = false;
+          state.transitionDir = 0;
+          state.pinnedMitosisU = clamped;
+          state.u = clamped;
+          state.mode = clamped >= 0.5 ? 'mitosis' : 'spent';
+          syncDiscreteChrome();
+          renderOnce(performance.now(), state.demoTimeSec);
+        },
+        setDemoTime: (tSec) => {
+          const t = Number(tSec);
+          state.pinnedMitosisU = null;
+          state.demoAutoPlay = false;
+          state.transitionDir = 0;
+          state.pinnedDemoTimeSec = t;
+          state.demoTimeSec = t;
+          const sample = evaluateDemoTimeline(t);
+          state.u = sample.u;
+          state.mode = sample.u >= 0.5 ? 'mitosis' : 'spent';
+          syncDiscreteChrome();
+          renderOnce(performance.now(), t);
+        },
+        setPaused: (v) => { state.paused = Boolean(v); syncDiscreteChrome(); },
+        setReducedMotion: (v) => {
+          state.reducedMotion = Boolean(v);
+          syncDiscreteChrome();
+          renderOnce(performance.now(), state.demoTimeSec);
+        },
+        triggerDrillDown,
+        triggerBackFusion,
+        getSymmetryCurve: (samples = 115) => {
+          let maxMirrorDiff = 0;
+          for (let i = 0; i < samples; i++) {
+            const frac = i / Math.max(samples - 1, 1);
+            const tFwd = DEMO_FWD_START_SEC + frac * MITOSIS_DURATION_SEC;
+            const tRev = DEMO_REV_START_SEC + (1 - frac) * MITOSIS_DURATION_SEC;
+            const d = Math.abs(evaluateDemoTimeline(tFwd).u - evaluateDemoTimeline(tRev).u);
+            if (d > maxMirrorDiff) maxMirrorDiff = d;
+          }
+          const pCleav = inverseSmoothstep01(CLEAVAGE_U_THRESHOLD);
+          return {
+            maxMirrorDiff: Number(maxMirrorDiff.toFixed(8)),
+            cleavageForwardSec: Number((DEMO_FWD_START_SEC + pCleav * MITOSIS_DURATION_SEC).toFixed(4)),
+            cleavageReverseSec: Number((DEMO_REV_START_SEC + (1 - pCleav) * MITOSIS_DURATION_SEC).toFixed(4)),
+            durationSec: MITOSIS_DURATION_SEC,
+          };
+        },
+        measureFrames: (count = 60) =>
+          new Promise((resolve) => {
+            const target = Math.max(10, Math.min(count, 240));
+            const draws = [];
+            const start = performance.now();
+            let seen = 0;
+            const step = () => {
+              draws.push(state.frameTimesMs[state.frameTimesMs.length - 1] ?? 0);
+              seen += 1;
+              if (seen >= target) {
+                const elapsedMs = Math.max(performance.now() - start, 1);
+                const avgDrawMs = draws.reduce((a, b) => a + b, 0) / draws.length;
+                resolve({
+                  frames: seen,
+                  elapsedMs: Number(elapsedMs.toFixed(2)),
+                  fps: Number(((seen * 1000) / elapsedMs).toFixed(2)),
+                  avgDrawMs: Number(avgDrawMs.toFixed(3)),
+                  maxDrawMs: Number(Math.max(...draws).toFixed(3)),
+                  renderer: phoneRenderer.type,
+                  dpr: Math.min(window.devicePixelRatio || 1, 2.0),
+                });
+                return;
+              }
+              window.requestAnimationFrame(step);
+            };
+            window.requestAnimationFrame(step);
+          }),
+      };
+
+      // Boot & run
+      syncDiscreteChrome();
+      let lastMs = performance.now();
+      renderOnce(lastMs, elapsedSec);
+
+      const loop = (nowMs) => {
+        const dt = Math.min(Math.max((nowMs - lastMs) / 1000, 0), 1 / 30);
+        lastMs = nowMs;
+        if (!state.paused) {
+          elapsedSec += dt;
+          if (state.demoAutoPlay && state.pinnedDemoTimeSec === null && !state.reducedMotion) {
+            state.demoTimeSec = (state.demoTimeSec + dt) % DEMO_LOOP_DURATION_SEC;
+          }
+        }
+        renderOnce(nowMs, elapsedSec);
+        window.requestAnimationFrame(loop);
+      };
+      window.requestAnimationFrame(loop);
+    })();
+  </script>
+</body>
+</html>
